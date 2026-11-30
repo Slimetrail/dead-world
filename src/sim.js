@@ -1,25 +1,11 @@
-/* Dead World - M1-B r3 base test: box only, not the stack pick, grey placeholders. Throwaway.
- * r3 (after EVE-CHECK-M1B-r2): dig-done carries moreDigsOnLevel (TK-02 once per dig order); ticker hold settings.
- * r4: moreDigsOnLevel counts unfinished sibling digs (same-tick finishes no longer each report 0).
- * "Urgent" (Eve ruling, M1-B only) = broken rooms OR a wave still live at the day change. LATER: the job board's urgent flag from Dynamics Lead (B2/B3).
- * r2 (2026-11-30, after EVE-CHECK-M1B): arrivals recorded for everyone (dead or alive), specialists come from
- * the 10 starting people (P8), multi-floor chunk settings (P5), barracks 3 cells (TO CONFIRM), extra event data
- * for the ticker (day: urgent count; dig-done: newDeepest), and a TEST-ONLY roomActiveFilter hook used only to
- * prove the off-screen test can fail (P3).
- * Pure simulation (no drawing). Runs the same in Node (tests) and the browser.
- * Spec: PLAN-v7.6.md section 6.0 "M1-B base test" plus the base rules it points to
- * (4.1 clocks, 4.12a Z9 shifts / endless base / starting rooms, 4.16 draw-only-what-you-see,
- * B5 wave response). Every open item is a SETTING (see DEFAULT_SETTINGS and SETTINGS.md).
- */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.DWSim = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  // ---------- settings (value + where the value comes from) ----------
   var SETTING_INFO = {
-    clockGameMinPerRealSec: [1, 'HIS rule C20 (Jeremy, 1:10 PM ET), his exact words: t4378u "Have it on a min to hour cycle for a day" and t4379u "I real min is 1 game hour", meaning 1 real minute = 1 game hour'],
+    clockGameMinPerRealSec: [1, 'HIS rule C20, his exact words: rule "Have it on a min to hour cycle for a day" and rule "I real min is 1 game hour", meaning 1 real minute = 1 game hour'],
     tickRealMs: [100, 'engine step, Game Builder (not a design number)'],
     shiftsPerDay: [3, 'HIS rule Z9 (11:22 AM ET): the day has 3 shifts'],
     shiftGameHours: [8, 'PLAN 4.1 example: one shift = 8 game hours'],
@@ -31,7 +17,7 @@
     c12WorkStopsDuringWave: [true, 'C12 open (team proposal "yes"); example value yes'],
     c1WaveTimeLimitOn: [true, 'C1 open (team proposal); example: on'],
     c1WaveTimeLimitRealSec: [180, 'C1 example: about 3 minutes, then remaining zombies walk away'],
-    breakdownOddsPerRoomPerDay: [0.05, 'NO PLAN VALUE (feel preset, Dynamics Lead, B2); placeholder. Same odds on and off screen (his t4350u)'],
+    breakdownOddsPerRoomPerDay: [0.05, 'NO PLAN VALUE (feel preset, Dynamics Lead, B2); placeholder. Same odds on and off screen (his rule)'],
     survivorCellsPerSec: [2, 'NO PLAN VALUE; placeholder'],
     zombieCellsPerSec: [1, 'NO PLAN VALUE; placeholder'],
     survivorHp: [5, 'NO PLAN VALUE; placeholder'],
@@ -48,25 +34,23 @@
     chunkFloors: [2, 'r2 CHUNK-1 option E: one chunk spans 2 floors; TO CONFIRM with Phone Tech Support'],
     chunkMarginX: [1, 'r2 CHUNK-1 option E: 1 chunk margin left and right only; TO CONFIRM'],
     chunkMarginY: [0, 'r2 CHUNK-1 option E: no margin up/down (rows load as they scroll in); TO CONFIRM'],
-    tickerHoldMinRealSec: [6, 'Eve ruling (EVE-CHECK-M1B-r2): hold floor 6 s'],
-    tickerHoldMaxRealSec: [9, 'Eve ruling: hold scales with length, capped at 9 s'],
-    tickerHoldCharsPerSec: [15, 'Eve ruling: hold = characters / 15 per second, between the floor and the cap (103 chars = 6.9 s)'],
-    tickerMaxWaiting: [4, 'Eve ruling (Q3): about 4 lines waiting at most'],
-    tickerMaxWaitRealSec: [60, 'Eve ruling (Q3): a waiting line older than about 60 real s is dropped, except deaths (TK-26)'],
-    tickerTk02MinGapRealSec: [120, 'Eve ruling: TK-02 at most once per level every 2 minutes (base clock real seconds)'],
-    tickerShowPlaceholders: [true, 'Ticker events with no approved line show a line labelled PLACEHOLDER (t4352u flow); false = show nothing'],
+    tickerHoldMinRealSec: [6, 'design ruling: hold floor 6 s'],
+    tickerHoldMaxRealSec: [9, 'design ruling: hold scales with length, capped at 9 s'],
+    tickerHoldCharsPerSec: [15, 'design ruling: hold = characters / 15 per second, between the floor and the cap (103 chars = 6.9 s)'],
+    tickerMaxWaiting: [4, 'design ruling (Q3): about 4 lines waiting at most'],
+    tickerMaxWaitRealSec: [60, 'design ruling (Q3): a waiting line older than about 60 real s is dropped, except deaths (TK-26)'],
+    tickerTk02MinGapRealSec: [120, 'design ruling: TK-02 at most once per level every 2 minutes (base clock real seconds)'],
+    tickerShowPlaceholders: [true, 'Ticker events with no approved line show a line labelled PLACEHOLDER (rule flow); false = show nothing'],
     surfaceMarginCells: [24, 'Game Builder: open surface kept around the base for wave entry; the base itself has no width/depth limit'],
-    barracksBeds: [10, 'HIS rule t4344u: barracks for 10 people']
+    barracksBeds: [10, 'HIS rule rule: barracks for 10 people']
   };
   var DEFAULT_SETTINGS = {};
   Object.keys(SETTING_INFO).forEach(function (k) { DEFAULT_SETTINGS[k] = SETTING_INFO[k][0]; });
 
-  // Starting rooms (his t4344u), all on the surface level 0 (his t4346u).
   var STARTING_ROOMS = [
-    ['command center', 2], ['medical', 2], ['power plant', 2], ['hydroponics', 2], ['barracks', 3] // r2: barracks 3 cells = 384x288 (EVE-CHECK-M1B 8; width TO CONFIRM, Dynamics Lead room table)
+    ['command center', 2], ['medical', 2], ['power plant', 2], ['hydroponics', 2], ['barracks', 3]
   ];
 
-  // ---------- seeded RNG (mulberry32) ----------
   function makeRng(seed) {
     var s = seed >>> 0;
     return {
@@ -82,7 +66,6 @@
     };
   }
 
-  // ---------- SHA-256 (pure JS, so Node and browser give the same hash) ----------
   function sha256(str) {
     var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
     var bytes = [];
@@ -119,7 +102,6 @@
     return H.map(function (x) { return ('00000000' + (x >>> 0).toString(16)).slice(-8); }).join('');
   }
 
-  // ---------- base ----------
   function key(f, x) { return f + ',' + x; }
 
   function Base(opts) {
@@ -127,9 +109,9 @@
     this.settings = Object.assign({}, DEFAULT_SETTINGS, opts.settings || {});
     this.seed = opts.seed == null ? 1 : opts.seed;
     this.rng = makeRng(this.seed);
-    this.tick = 0;            // fixed steps since start; game time is derived, never accumulated
-    this.menuOpen = false;    // E1: the game pauses in every menu
-    this.cells = new Map();   // only non-default cells. Default: floor 0 = open surface, floor >= 1 = rock
+    this.tick = 0;
+    this.menuOpen = false;
+    this.cells = new Map();
     this.rooms = [];
     this.jobs = [];
     this.people = [];
@@ -140,20 +122,20 @@
     this.nextId = 1;
     this.realAccMs = 0;
     this._pathCache = null;
-    this.roomActiveFilter = null; // TEST-ONLY: never set by the game; RULE-D2's control sets it to prove the test can fail
+    this.roomActiveFilter = null;
     if (opts.empty) return;
     this._setupStart();
   }
 
   Base.prototype._setupStart = function () {
-    // Starting rooms on the surface (his t4344u + t4346u), stairs shaft, two dug floors -> 3 floors.
+
     var x = 0, self = this;
     STARTING_ROOMS.forEach(function (r) { self._placeRoomNow(r[0], 0, x, r[1]); x += r[1]; });
-    var sx = x; // stairs column right of the starting rooms
+    var sx = x;
     for (var f = 0; f <= 2; f++) this.cells.set(key(f, sx), { t: 'stairs' });
     for (f = 1; f <= 2; f++) for (var cx = sx - 4; cx <= sx + 4; cx++) if (cx !== sx) this.cells.set(key(f, cx), { t: 'open' });
     this.stairsX = sx;
-    // 10 people for the 10 barracks beds; 2 armed placeholders by default.
+
     for (var i = 0; i < this.settings.barracksBeds; i++) {
       var room = this.rooms[i % this.rooms.length];
       this.addPerson({ f: 0, x: room.x + (i % room.w), armed: i < 2 });
@@ -165,7 +147,6 @@
     this.log.push({ tick: this.tick, type: type, data: data || null });
   };
 
-  // ---- game clock (4.1) ----
   Base.prototype.minPerTick = function () { return this.settings.clockGameMinPerRealSec * this.settings.tickRealMs / 1000; };
   Base.prototype.gameMinutes = function () { return this.tick * this.minPerTick(); };
   Base.prototype.dayMinutes = function () { return this.settings.shiftsPerDay * this.settings.shiftGameHours * 60; };
@@ -180,7 +161,7 @@
   };
   Base.prototype.openMenu = function () { this.menuOpen = true; };
   Base.prototype.closeMenu = function () { this.menuOpen = false; };
-  // Real-time driver: feed real elapsed ms; steps a fixed number of ticks. Nothing advances in a menu.
+
   Base.prototype.update = function (realMs) {
     if (this.menuOpen) { this.realAccMs = 0; return 0; }
     this.realAccMs += Math.min(realMs, 1000);
@@ -190,7 +171,6 @@
   };
   Base.prototype.runTicks = function (n) { for (var i = 0; i < n; i++) this.step(); };
 
-  // ---- cells and graph ----
   Base.prototype.cell = function (f, x) {
     var c = this.cells.get(key(f, x));
     if (c) return c;
@@ -218,7 +198,7 @@
     return out;
   };
   Base.prototype._invalidate = function () { this._pathCache = null; };
-  // Multi-source BFS distance field over the floor + stairs graph.
+
   Base.prototype.distField = function (sources) {
     var b = this.bounds(), dist = new Map(), q = [], head = 0, self = this;
     sources.forEach(function (s) { var k = key(s[0], s[1]); if (!dist.has(k) && self.walkable(s[0], s[1])) { dist.set(k, 0); q.push(s); } });
@@ -233,7 +213,7 @@
     if (this._pathCache) return this._pathCache;
     var b = this.bounds(), low = b.maxF, lowCells = [];
     for (var x = b.minX; x <= b.maxX; x++) if (this.walkable(low, x)) lowCells.push([low, x]);
-    // Armed go to the top level (surface, 4.16): posts at both surface edges of the base footprint.
+
     var posts = [[0, b.baseMinX], [0, b.baseMaxX]];
     this._pathCache = { low: this.distField(lowCells), top: this.distField(posts), posts: posts, lowLevel: low };
     return this._pathCache;
@@ -247,7 +227,6 @@
     return missing;
   };
 
-  // ---- rooms and jobs (dig and place one room on the base clock) ----
   Base.prototype._placeRoomNow = function (type, f, x, w) {
     var r = { id: this.nextId++, type: type, f: f, x: x, w: w, broken: false, upgraded: false, specialists: [], output: 0, idleTicks: 0, workTicks: 0 };
     for (var i = 0; i < w; i++) this.cells.set(key(f, x + i), { t: 'room', room: r.id });
@@ -259,7 +238,7 @@
     if (f < 1 || this.cell(f, x).t !== 'rock') return false;
     if (this.jobs.some(function (j) { return j.f === f && j.x === x; })) return false;
     if (this.walkable(f, x - 1) || this.walkable(f, x + 1)) return true;
-    return this.cell(f - 1, x).t === 'stairs'; // dig down under a stair
+    return this.cell(f - 1, x).t === 'stairs';
   };
   Base.prototype.dig = function (f, x) {
     if (!this.canDig(f, x)) return null;
@@ -292,9 +271,7 @@
   Base.prototype._finishJob = function (j) {
     if (j.kind === 'dig') {
       var prevLow = this.bounds().maxF; this.cells.set(key(j.f, j.x), { t: 'open' });
-      // r3: how many other dig jobs on this level are still running (0 = this level's current dig order is finished; ticker TK-02 rule)
-      // r4 fix (found by the P4 gap-0 test): cells of one order that finish in the SAME tick were all counted as "done", so each
-      // reported 0 more and the order gave one line per cell. Count every other dig on this level not yet finished instead.
+
       var more = this.jobs.filter(function (o) { return o !== j && o.kind === 'dig' && o.f === j.f && o.finishTick == null; }).length;
       this._event('dig-done', { f: j.f, x: j.x, gameMin: this.gameMinutes(), newDeepest: j.f > prevLow, moreDigsOnLevel: more });
     }
@@ -304,7 +281,6 @@
     this._invalidate();
   };
 
-  // ---- people, specialists, 3 shifts (his Z9 rule) ----
   Base.prototype.addPerson = function (p) {
     var person = { id: this.nextId++, f: p.f, x: p.x, armed: !!p.armed, hp: this.settings.survivorHp, alive: true, bitten: false,
       specialty: p.specialty || null, shiftSlot: p.shiftSlot == null ? null : p.shiftSlot, room: p.room || null,
@@ -312,10 +288,7 @@
     this.people.push(person);
     return person;
   };
-  // Assign n specialists to a room. Default: spread over separate shifts (0,1,2,...).
-  // sameShift (needs an upgraded room, his Z9): all on shift 0.
-  // r2 (EVE-CHECK-M1B P8): specialists are picked from the people already in the base (the 10 starting people);
-  // nobody new is added. Throws if there are not enough free living people.
+
   Base.prototype.staffRoom = function (room, n, sameShift) {
     if (sameShift && !room.upgraded) throw new Error('same-shift staffing needs an upgraded room (his Z9 rule)');
     var self = this;
@@ -335,13 +308,12 @@
     room.specialists.forEach(function (id) { var p = self.personById(id); if (p && p.alive && p.shiftSlot === s) n++; });
     return n;
   };
-  // Pure formula version of Z9 (separate shifts): idle fraction = missing / 3.
+
   Base.prototype.idleFractionFormula = function (n) {
     var need = this.settings.specialistsForFullDay;
     return Math.max(0, need - Math.min(n, need)) / need;
   };
 
-  // ---- waves (real-time, B5 response rule t4341u/t4342u; no armory in M1-B -> no locker branch) ----
   Base.prototype.startWave = function (opts) {
     opts = opts || {};
     var b = this.bounds();
@@ -353,7 +325,7 @@
       if (!p.alive) return;
       p.target = p.armed ? 'top' : 'low';
       p.arrived = false; p.lastMoveTick = self.tick; p.moveAcc = 0;
-      p.arrival = null; p.waveTarget = p.target; p.targetLevel = p.armed ? 0 : fl.lowLevel; // r2: kept after death
+      p.arrival = null; p.waveTarget = p.target; p.targetLevel = p.armed ? 0 : fl.lowLevel;
       var d = (p.armed ? fl.top : fl.low).get(key(p.f, p.x));
       if (d === undefined) self.wave.stuck.push({ id: p.id, why: 'no path' });
     });
@@ -375,7 +347,7 @@
     u.f = best[0]; u.x = best[1]; u.lastMoveTick = this.tick;
     return true;
   };
-  // r2: record the arrival itself (floor, cell, tick), so it still counts if the person dies afterwards (EVE-CHECK-M1B P1)
+
   Base.prototype._arrive = function (p) {
     if (!p.arrived) p.arrival = { f: p.f, x: p.x, tick: this.tick, wave: this.wave ? this.wave.n : null };
     p.arrived = true;
@@ -383,7 +355,7 @@
   Base.prototype._waveStep = function () {
     var w = this.wave, s = this.settings, self = this, fl = this._fields(), dt = s.tickRealMs / 1000;
     if (w.spawned < w.toSpawn && (this.tick - w.startTick) % s.zombieSpawnIntervalTicks === 0) this._spawnZombie();
-    // survivors move
+
     this.people.forEach(function (p) {
       if (!p.alive || !p.target) return;
       var field = p.target === 'top' ? fl.top : fl.low;
@@ -392,7 +364,7 @@
       p.moveAcc += s.survivorCellsPerSec * dt;
       while (p.moveAcc >= 1 - 1e-9) { p.moveAcc -= 1; if (!self._stepToward(p, field)) break; if (field.get(key(p.f, p.x)) === 0) { self._arrive(p); break; } }
     });
-    // armed shoot zombies on the same floor in range
+
     this.people.forEach(function (p) {
       if (!p.alive || !p.armed) return;
       p.gunCd = (p.gunCd || 0) - 1;
@@ -403,7 +375,7 @@
       p.gunCd = s.gunIntervalTicks;
       if (self.rng.next() < s.gunHitChance) { best.hp--; if (best.hp <= 0) { best.alive = false; w.killed++; } }
     });
-    // zombies chase nearest living survivor (field rebuilt each tick), attack when in the same cell
+
     var alive = this.people.filter(function (p) { return p.alive; });
     var zf = alive.length ? this.distField(alive.map(function (p) { return [p.f, p.x]; })) : null;
     this.zombies.forEach(function (z) {
@@ -411,7 +383,7 @@
       if (!zf) { z.lastMoveTick = self.tick; return; }
       var d = zf.get(key(z.f, z.x));
       if (d === 0) {
-        z.lastMoveTick = self.tick; // attacking counts as busy, not stuck
+        z.lastMoveTick = self.tick;
         z.atkCd--; if (z.atkCd > 0) return;
         z.atkCd = s.zombieAttackIntervalTicks;
         var victims = alive.filter(function (p) { return p.alive && p.f === z.f && p.x === z.x; }).sort(function (a, b) { return a.id - b.id; });
@@ -426,7 +398,7 @@
       z.moveAcc += s.zombieCellsPerSec * dt;
       while (z.moveAcc >= 1 - 1e-9) { z.moveAcc -= 1; if (!self._stepToward(z, zf)) break; }
     });
-    // stuck check: alive, not arrived, no move for stuckRealSec
+
     var stuckTicks = Math.round(s.stuckRealSec * 1000 / s.tickRealMs);
     this.people.forEach(function (p) {
       if (p.alive && p.target && !p.arrived && self.tick - p.lastMoveTick > stuckTicks && !w.stuck.some(function (q) { return q.id === p.id; })) w.stuck.push({ id: p.id, why: 'no move', f: p.f, x: p.x });
@@ -434,7 +406,7 @@
     this.zombies.forEach(function (z) {
       if (z.alive && self.tick - z.lastMoveTick > stuckTicks && !w.stuck.some(function (q) { return q.id === z.id; })) w.stuck.push({ id: z.id, why: 'zombie no move', f: z.f, x: z.x });
     });
-    // end conditions
+
     var waveSec = (this.tick - w.startTick) * dt;
     var zAlive = this.zombies.some(function (z) { return z.alive; });
     if (w.spawned >= w.toSpawn && !zAlive) this._endWave('all zombies down');
@@ -446,27 +418,26 @@
     w.over = true; w.endReason = reason; w.endTick = this.tick;
     var self = this;
     this.people.forEach(function (p) { if (p.alive && p.target && !p.arrived) w.late.push(p.id); p.target = null; });
-    // C1: remaining zombies walk away (M1-B: removed at once; walk-away animation is P4 work)
+
     this.zombies = [];
     this._event('wave-end', { n: w.n, reason: reason, killed: w.killed, stuck: w.stuck.length, late: w.late.length, sec: (this.tick - w.startTick) * this.settings.tickRealMs / 1000 });
     this.lastWave = w; this.wave = null;
   };
 
-  // ---- one fixed step of the whole base (every room, seen or not; drawing never touches this) ----
   Base.prototype.step = function () {
     var self = this, s = this.settings;
     var inWave = !!this.wave;
-    // jobs (C12: work stops during a wave and carries on after)
+
     if (!(inWave && s.c12WorkStopsDuringWave)) {
       var finished = [];
       this.jobs.forEach(function (j) { j.done++; if (j.done >= j.need) finished.push(j); });
       finished.forEach(function (j) { self._finishJob(j); self.jobs.splice(self.jobs.indexOf(j), 1); });
     }
-    // rooms work by shift (his Z9 rule)
+
     var sh = this.shift();
     this.rooms.forEach(function (r) {
       if (!r.specialists.length && !r.trackIdle) return;
-      if (self.roomActiveFilter && !self.roomActiveFilter(r)) return; // TEST-ONLY mutation hook (null in the game); see RULE-D2 control
+      if (self.roomActiveFilter && !self.roomActiveFilter(r)) return;
       var n = self.workersOnShift(r, sh);
       if (r.broken || n === 0) { r.idleTicks++; return; }
       r.workTicks++;
@@ -474,19 +445,18 @@
     });
     if (this.wave) this._waveStep();
     this.tick++;
-    // day change: breakdown rolls for every room, on or off screen (his t4349u / t4350u)
+
     if (this.tick % this.ticksPerDay() === 0) {
       this.rooms.forEach(function (r) {
         if (!r.broken && self.rng.next() < s.breakdownOddsPerRoomPerDay) { r.broken = true; self._event('breakdown', { room: r.id, type: r.type }); }
       });
-      // urgent (Eve ruling for M1-B) = broken rooms OR a wave still live at the day change. LATER: the job board urgent flag (Dynamics Lead).
+
       var urgent = this.rooms.filter(function (r) { return r.broken; }).length + (this.wave ? 1 : 0);
       this._event('day', { day: this.day() + 1, urgent: urgent });
     }
   };
   Base.prototype.breakRoom = function (room) { room.broken = true; this._event('breakdown', { room: room.id, type: room.type, scripted: true }); };
 
-  // ---- canonical result hash ----
   Base.prototype.snapshot = function () {
     var cells = [];
     this.cells.forEach(function (c, k) { cells.push([k, c.t, c.room || 0, c.digging || 0]); });
@@ -502,19 +472,16 @@
   };
   Base.prototype.resultHash = function () { return sha256(JSON.stringify(this.snapshot())); };
 
-  // ---------- scripted wave scenario (used by tests and the in-page demo) ----------
-  // Varies the layout per seed: digs, places a room, sometimes digs a 4th floor (no depth limit),
-  // shuffles survivors and armed count, zombie count and entry side.
   function scriptedWaveScenario(seed, settings, stopAfterWaveTicks) {
     var base = new Base({ seed: seed, settings: settings });
     var rng = makeRng(seed * 7919 + 13);
     var sx = base.stairsX;
-    // dig a few cells on floors 1-2 and place one room
+
     var f = rng.int(1, 2), dir = rng.next() < 0.5 ? -1 : 1, start = sx + dir * 5;
     for (var i = 0; i < 3; i++) base.dig(f, start + dir * i);
-    if (rng.next() < 0.4) { // go deeper: floor 3 under the stair
-      base.runTicks(base.ticksPerShift()); // let the first digs finish
-      base.placeStairs(2, sx); // already stairs -> null, fine
+    if (rng.next() < 0.4) {
+      base.runTicks(base.ticksPerShift());
+      base.placeStairs(2, sx);
       base.dig(3, sx);
     }
     base.runTicks(base.ticksPerShift());
@@ -522,7 +489,7 @@
     var rx = dir < 0 ? start + dir * 2 : start;
     base.placeRoom('test room', f, rx, 2);
     base.runTicks(base.ticksPerShift());
-    // survivors: random cells inside the base, random armed count
+
     var walk = [];
     base.cells.forEach(function (c, k) { if (c.t !== 'rock') { var p = k.split(','); walk.push([+p[0], +p[1]]); } });
     var armedN = rng.int(1, 4);
@@ -540,3 +507,4 @@
     makeRng: makeRng, sha256: sha256, key: key, scriptedWaveScenario: scriptedWaveScenario,
     LABEL: 'M1-B r7 base test, box only, not the stack pick, grey placeholders' };
 });
+
