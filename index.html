@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dead World - M1-B r7 base test, box only, not the stack pick, grey placeholders</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #222; color: #ddd; font: 14px/1.3 monospace; overflow: hidden; }
+  /* r3: the top bars flow (and wrap on narrow/portrait screens); app.js puts the canvas on the next whole device pixel below them */
+  #top { position: fixed; top: 0; left: 0; right: 0; z-index: 5; }
+  #label { background: #000; color: #fff; text-align: center; line-height: 18px; padding: 4px 6px; font-weight: bold; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+  #ticker { background: #151515; border-bottom: 1px solid #444; overflow: hidden; box-sizing: border-box; padding: 4px 8px; height: 26px; }
+  #tickerLine, #tickerMeasure { display: block; white-space: normal; overflow-wrap: anywhere; line-height: 18px; font-family: monospace; font-size: 13px; }
+  #tickerLine { color: #e6e6e6; }
+  #tickerMeasure { position: absolute; left: -10000px; top: 0; visibility: hidden; }
+  #tickerLine.ph { color: #ffcc66; }
+  #tickerLine.status { color: #9fd3ff; }
+  #tickerLine.roll { animation: roll .35s steps(7, end); }
+  @keyframes roll { from { transform: translateY(var(--roll, 28px)); } to { transform: translateY(0); } }
+  #hud { background: #333; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; padding: 4px 8px; }
+  #hud button { background: #555; color: #eee; border: 1px solid #777; font: inherit; min-height: 32px; padding: 0 8px; }
+  #hud button.on { background: #999; color: #000; }
+  #clock { min-width: 180px; } #status { margin-left: auto; color: #bbb; font-size: 12px; overflow-wrap: anywhere; }
+  canvas#view { position: fixed; top: 94px; left: 0; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #menu { position: fixed; left: 0; right: 0; bottom: 0; top: 94px; background: rgba(20,20,20,.94); display: none; z-index: 6; padding: 16px; overflow: auto; }
+  #menu.open { display: block; } #menu table { border-collapse: collapse; } #menu td { border: 1px solid #555; padding: 2px 6px; vertical-align: top; }
+</style>
+</head>
+<body>
+<div id="top">
+<div id="label">M1-B r7 base test &middot; box only &middot; not the stack pick &middot; grey placeholders, no art &middot; throwaway</div>
+<div id="ticker"><span id="tickerLine"></span></div>
+<span id="tickerMeasure" aria-hidden="true"></span>
+<div id="hud">
+  <button id="bMenu">Menu (pauses)</button>
+  <button id="bDig" data-mode="dig">Dig</button>
+  <button id="bRoom" data-mode="room">Room (2)</button>
+  <button id="bStairs" data-mode="stairs">Stairs</button>
+  <button id="bWave">Test wave</button>
+  <span id="clock"></span><span id="status"></span>
+</div>
+</div>
+<canvas id="view"></canvas>
+<div id="menu">
+  <h2>Menu: base clock paused (E1)</h2>
+  <p>M1-B r7 base test, box only, not the stack pick, grey placeholders. Settings (open items use the plan's example value; "NO PLAN VALUE" = placeholder; geometry TO CONFIRM):</p>
+  <table id="settings"></table>
+  <p><button id="bClose">Close menu (clock resumes)</button></p>
+</div>
+<script src="src/sim.js"></script>
+<script src="src/chunks.js"></script>
+<script src="src/ticker-lines.js"></script>
+<script src="src/ticker.js"></script>
+<script src="src/test-sticker.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
