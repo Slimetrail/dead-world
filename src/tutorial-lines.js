@@ -16,6 +16,10 @@
   credits: { title: 'Credits', lines: ['Game: Slimetrail production', 'Music: Slimetrail production', 'Art: Slimetrail production', 'Design: Slimetrail production'],
     faith: 'Be the salt and the light, Matthew 5:13-16' },
   room: { workers: 'Workers', addWorker: 'Add worker', noFree: 'No free survivors.', close: 'Close', building: 'Being built' },
+
+  picker: { title: 'What will this room be?', cancel: 'Cancel' },
+  command: { explore: 'Explore', mission: 'Mission', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
+  team: { pick: 'Who goes? Pick 1 to 4.', person: 'Survivor {n}', next: 'Loadout', back: 'Back', send: 'Send', rifle: 'Rifle', noWeapon: 'No weapon' },
   roomJobs: {
     'command center': 'Runs the base.',
     'medical': 'Heals hurt survivors.',
@@ -23,6 +27,7 @@
     'hydroponics': 'Grows food.',
     'barracks': 'Beds where survivors sleep.',
     'new room': 'A new room. Its job comes later.',
+    'entrance': 'The front door. A security team guards it.',
     'test room': 'A test room.'
   },
   modeHints: { dig: 'Tap the same square again to dig.', room: 'Tap the same spot again to build.', stairs: 'Tap the same spot again for stairs.', bad: 'Can not do that here.' }

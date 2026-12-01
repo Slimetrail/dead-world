@@ -140,6 +140,8 @@
       var room = this.rooms[i % this.rooms.length];
       this.addPerson({ f: 0, x: room.x + (i % room.w), armed: i < 2 });
     }
+
+    this._placeRoomNow('entrance', 0, -1, 1);
     this._event('start', { rooms: this.rooms.length, beds: this.settings.barracksBeds });
   };
 
@@ -214,8 +216,12 @@
     var b = this.bounds(), low = b.maxF, lowCells = [];
     for (var x = b.minX; x <= b.maxX; x++) if (this.walkable(low, x)) lowCells.push([low, x]);
 
-    var posts = [[0, b.baseMinX], [0, b.baseMaxX]];
-    this._pathCache = { low: this.distField(lowCells), top: this.distField(posts), posts: posts, lowLevel: low };
+    var posts = [], gate = [], self = this;
+    this.cells.forEach(function (c, k) { var q = k.split(','); if (+q[0] === 0 && c.t === 'stairs') posts.push([0, +q[1]]); });
+    if (!posts.length) posts = [[0, b.baseMinX], [0, b.baseMaxX]];
+    this.rooms.forEach(function (r) { if (r.type === 'entrance') for (var i = 0; i < r.w; i++) gate.push([r.f, r.x + i]); });
+    var lowOff = lowCells.filter(function (c) { return self.cell(c[0], c[1]).t !== 'stairs'; });
+    this._pathCache = { low: this.distField(lowOff.length ? lowOff : lowCells), top: this.distField(posts), gate: this.distField(gate), posts: posts, gateCells: gate, lowLevel: low };
     return this._pathCache;
   };
   Base.prototype.allBaseCellsReachTopAndLowest = function () {
@@ -314,6 +320,7 @@
     return Math.max(0, need - Math.min(n, need)) / need;
   };
 
+  function fieldFor(fl, t) { return t === 'top' ? fl.top : t === 'gate' ? fl.gate : fl.low; }
   Base.prototype.startWave = function (opts) {
     opts = opts || {};
     var b = this.bounds();
@@ -323,10 +330,11 @@
     var fl = this._fields(), self = this;
     this.people.forEach(function (p) {
       if (!p.alive) return;
-      p.target = p.armed ? 'top' : 'low';
+      var er = p.room != null && self.rooms.filter(function (r) { return r.id === p.room && r.type === 'entrance'; })[0];
+      p.target = er ? 'gate' : p.armed ? 'top' : 'low';
       p.arrived = false; p.lastMoveTick = self.tick; p.moveAcc = 0;
-      p.arrival = null; p.waveTarget = p.target; p.targetLevel = p.armed ? 0 : fl.lowLevel;
-      var d = (p.armed ? fl.top : fl.low).get(key(p.f, p.x));
+      p.arrival = null; p.waveTarget = p.target; p.targetLevel = p.target === 'low' ? fl.lowLevel : 0;
+      var d = fieldFor(fl, p.target).get(key(p.f, p.x));
       if (d === undefined) self.wave.stuck.push({ id: p.id, why: 'no path' });
     });
     this._event('wave-start', { n: this.waveCount, zombies: this.wave.toSpawn });
@@ -334,7 +342,7 @@
   };
   Base.prototype._spawnZombie = function () {
     var b = this.bounds(), w = this.wave;
-    var side = w.sides === 'left' ? 0 : w.sides === 'right' ? 1 : (w.spawned % 2);
+    var side = this.rooms.some(function (r) { return r.type === 'entrance'; }) ? 0 : w.sides === 'left' ? 0 : w.sides === 'right' ? 1 : (w.spawned % 2);
     var z = { id: this.nextId++, f: 0, x: side === 0 ? b.minX + 1 : b.maxX - 1, hp: this.settings.zombieHp, alive: true, moveAcc: 0, lastMoveTick: this.tick, atkCd: 0 };
     this.zombies.push(z); w.spawned++;
   };
@@ -358,7 +366,7 @@
 
     this.people.forEach(function (p) {
       if (!p.alive || !p.target) return;
-      var field = p.target === 'top' ? fl.top : fl.low;
+      var field = fieldFor(fl, p.target);
       var d = field.get(key(p.f, p.x));
       if (d === 0) { self._arrive(p); p.moveAcc = 0; return; }
       p.moveAcc += s.survivorCellsPerSec * dt;

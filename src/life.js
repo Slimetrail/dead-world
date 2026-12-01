@@ -20,16 +20,19 @@
   function roomAt(base, f, x) { var c = base.cell(f, x); if (!c.room) return null; for (var i = 0; i < base.rooms.length; i++) if (base.rooms[i].id === c.room) return base.rooms[i]; return null; }
   function homeFor(base, p) {
     var r = roomAt(base, p.f, p.x);
+    if (!r && p.f === 0 && base.cell(0, p.x).t === 'open') r = nearestSurfaceRoom(base, p.x);
     if (r) return { f: r.f, x0: r.x * CELL, st: STATIONS[r.type] || STATIONS._built, room: r };
     return { f: p.f, x0: p.x * CELL, st: STATIONS._cell, room: null };
   }
   function surfaceRooms(base) { return base.rooms.filter(function (r) { return r.f === 0; }); }
+  function indoorPath(base, a, b) { var x0 = Math.min(a.x, b.x), x1 = Math.max(a.x + a.w, b.x + b.w); for (var x = x0; x < x1; x++) { var t = base.cell(0, x).t; if (t !== 'room' && t !== 'stairs') return false; } return true; }
+  function nearestSurfaceRoom(base, x) { var best = null, bd = Infinity; surfaceRooms(base).forEach(function (r) { var d = x < r.x ? r.x - x : x >= r.x + r.w ? x - (r.x + r.w - 1) : 0; if (d < bd) { bd = d; best = r; } }); return best; }
   function anchor(base, p, home, k) {
     var seed = base.seed * 7919 + p.id * 104729;
     var trip = home.f === 0 && home.room && h(k, 1, seed) < TRIP_ODDS && h(k - 1, 1, seed) >= TRIP_ODDS;
     if (trip) {
-      if (h(k, 2, seed) < 0.55) return { x: WOODPILE.x * CELL + WOODPILE.dx + ((p.id % 3) - 1) * 14, act: 'work', face: 1, remote: 'wood' };
-      var rs = surfaceRooms(base).filter(function (r) { return r !== home.room; });
+
+      var rs = surfaceRooms(base).filter(function (r) { return r !== home.room && indoorPath(base, home.room, r); });
       if (rs.length) { var r = rs[Math.floor(h(k, 3, seed) * rs.length)], st = (STATIONS[r.type] || STATIONS._built)[0]; return { x: r.x * CELL + st.dx, act: 'idle', face: st.face, remote: 'room' }; }
     }
     var s = home.st[Math.floor(h(k, 4, seed) * home.st.length)];
