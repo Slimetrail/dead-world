@@ -6,11 +6,25 @@
   var CELL = 128, WALK_PX_S = 95, CARRY_PX_S = 72, TRIP_ODDS = 0.22;
 
   var STATIONS = {
-    'command center': [{ dx: 52, act: 'work', face: 1 }, { dx: 132, act: 'work', face: 1 }, { dx: 206, act: 'idle', face: -1 }, { dx: 120, act: 'idle', face: 1 }],
-    'medical': [{ dx: 54, act: 'work', face: -1 }, { dx: 150, act: 'idle', face: 1 }, { dx: 196, act: 'work', face: 1 }],
-    'power plant': [{ dx: 70, act: 'work', face: 1 }, { dx: 160, act: 'work', face: 1 }, { dx: 222, act: 'idle', face: -1 }],
-    'hydroponics': [{ dx: 56, act: 'work', face: 1 }, { dx: 124, act: 'idle', face: -1 }, { dx: 190, act: 'work', face: 1 }],
-    'barracks': [{ dx: 74, act: 'idle', face: 1 }, { dx: 214, act: 'idle', face: -1 }, { dx: 322, act: 'work', face: 1 }],
+    'armory': [{ dx: 76, act: 'work', face: 1 }, { dx: 188, act: 'work', face: 1 }, { dx: 145, act: 'idle', face: -1 }],
+    'barracks': [{ dx: 90, act: 'idle', face: 1 }, { dx: 210, act: 'idle', face: -1 }, { dx: 313, act: 'work', face: 1 }, { dx: 239, act: 'idle', face: 1 }],
+    'biochemistry': [{ dx: 65, act: 'work', face: 1 }, { dx: 119, act: 'work', face: 1 }, { dx: 156, act: 'idle', face: 1 }],
+    'cafeteria': [{ dx: 102, act: 'work', face: 1 }, { dx: 162, act: 'idle', face: -1 }, { dx: 70, act: 'idle', face: 1 }],
+    "command center": [{ dx: 76, act: 'work', face: 1 }, { dx: 178, act: 'work', face: 1 }, { dx: 129, act: 'idle', face: -1 }, { dx: 210, act: 'idle', face: -1 }],
+    'dormitory': [{ dx: 70, act: 'idle', face: 1 }, { dx: 140, act: 'idle', face: -1 }, { dx: 205, act: 'work', face: 1 }],
+    'engineering': [{ dx: 86, act: 'work', face: 1 }, { dx: 183, act: 'work', face: 1 }, { dx: 140, act: 'idle', face: -1 }],
+    'entrance': [{ dx: 65, act: 'work', face: -1 }, { dx: 44, act: 'idle', face: 1 }],
+    'fabrication': [{ dx: 81, act: 'work', face: 1 }, { dx: 162, act: 'work', face: 1 }, { dx: 210, act: 'idle', face: -1 }],
+    'hydroponics': [{ dx: 62, act: 'work', face: 1 }, { dx: 129, act: 'work', face: 1 }, { dx: 196, act: 'work', face: 1 }, { dx: 97, act: 'idle', face: -1 }],
+    'livestock': [{ dx: 54, act: 'work', face: 1 }, { dx: 140, act: 'work', face: 1 }, { dx: 205, act: 'idle', face: -1 }],
+    'medical': [{ dx: 54, act: 'work', face: -1 }, { dx: 97, act: 'idle', face: 1 }, { dx: 205, act: 'work', face: 1 }, { dx: 145, act: 'idle', face: -1 }],
+    "power plant": [{ dx: 70, act: 'work', face: 1 }, { dx: 172, act: 'work', face: 1 }, { dx: 210, act: 'idle', face: -1 }],
+    'prison': [{ dx: 76, act: 'idle', face: 1 }, { dx: 194, act: 'idle', face: -1 }, { dx: 129, act: 'work', face: 1 }],
+    'quartermaster': [{ dx: 102, act: 'work', face: 1 }, { dx: 199, act: 'idle', face: -1 }],
+    "rec room": [{ dx: 86, act: 'work', face: 1 }, { dx: 194, act: 'idle', face: -1 }, { dx: 145, act: 'idle', face: 1 }],
+    'storage': [{ dx: 70, act: 'work', face: 1 }, { dx: 156, act: 'work', face: 1 }, { dx: 205, act: 'idle', face: -1 }],
+    'torture': [{ dx: 162, act: 'work', face: 1 }, { dx: 70, act: 'idle', face: 1 }],
+    'training': [{ dx: 65, act: 'work', face: 1 }, { dx: 140, act: 'work', face: 1 }, { dx: 183, act: 'idle', face: -1 }],
     _built: [{ dx: 64, act: 'work', face: -1 }, { dx: 180, act: 'idle', face: 1 }],
     _cell: [{ dx: 40, act: 'work', face: 1 }, { dx: 90, act: 'idle', face: -1 }]
   };

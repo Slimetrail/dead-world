@@ -13,7 +13,7 @@
     T('rpAdd', L.room.addWorker); T('rpClose', L.room.close); T('rpBuildRoom', L.roomBuild.room); T('rpStairs', L.roomBuild.stairs); T('gmBuild', L.gameMenu.build); T('gmClose', L.gameMenu.close);
     if (window.DWCredits) window.DWCredits.render($('crLines'));
     T('cpTitle', L.credits.title); T('cpFaith', L.credits.faith); T('cpCountLabel', L.credits.counter);
-    if (window.DWCredits) { window.DWCredits.render($('cpLines')); }
+    if (window.DWCredits) { window.DWCredits.render($('cpLines'), null, true); }
     syncSettings();
   }
   function syncSettings() {
@@ -38,6 +38,7 @@
     setTimeout(function () { clearInterval(creditsTimer); if (n) n.textContent = '0'; if (st === 'credits') openMenu(); }, secs * msps);
   }
   function play() { closeMenu(); st = 'play'; note('play'); }
+  function creditRows() { return window.DWCreditsData && window.DWCreditsData.rows ? window.DWCreditsData.rows : []; }
 
   var STEPS = ['room', 'assign', 'dig', 'build', 'wave'];
   function lineFor(id) { for (var i = 0; i < L.tutorial.length; i++) if (L.tutorial[i].id === id) return L.tutorial[i].text; return ''; }
@@ -132,7 +133,7 @@
     A.on('room', function () { stepDone('build'); });
     requestAnimationFrame(placeRing);
     if (skip) return;
-    window.SlimeSplash.whenDone(function () { note('splash-fade'); startCredits(); });
+    window.SlimeSplash.whenDone(function () { note('splash-fade'); if (creditRows().length) startCredits(); else { note('credits-skipped: no item needs attribution'); openMenu(); } });
   }
   window.DWStart = {
     holdsClock: function () { return st !== 'play'; },

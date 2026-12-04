@@ -300,7 +300,9 @@
       for (ff = 0; ff < z.chunkFloors; ff++) for (i = 0; i < z.chunkW; i++) { f = row * z.chunkFloors + ff; x = col * z.chunkW + i; drawFrames(g, base, f, x, SKY + f * FH); }
     }
     g.setTransform(1, 0, 0, 1, 0, 0);
-    return { canvas: cv, sig: chunkSig(base, zi, row, col), bytes: cv.width * cv.height * 4, zoom: zi, release: function () { cv.width = 0; cv.height = 0; } };
+
+    var r4wait = window.DWRoomArtR4 && window.DWRoomArtR4Atlas ? window.DWRoomArtR4.bakeInto(g, base, zi, wx0, wy0, z.chunkW * CW, z.chunkFloors * FH, { cellPx: CW, floorPx: FH, skyPx: SKY }) : [];
+    return { canvas: cv, sig: chunkSig(base, zi, row, col), bytes: cv.width * cv.height * 4, zoom: zi, r4wait: r4wait.length ? r4wait : null, release: function () { cv.width = 0; cv.height = 0; } };
   }
 
   var BG = { async: false, ok: false, err: null, workers: [], busy: [], queue: [], cb: {}, nextId: 1, gen: 1, done: 0, workMs: 0 };
@@ -348,7 +350,7 @@
       var p = k.split(':'), row = +p[0], col = +p[1], pic = self.loaded.get(k), pj = self.pending.get(k), sig = chunkSig(base, zi, row, col);
       var pri = onScreen && onScreen.has(k) ? 0 : 2;
       if (pj) { pj.pri = pri; pj.reqs.forEach(function (r) { r.pri = pri; }); }
-      if (pic && pic.sig === sig) { if (pj) self.cancel(k); return; }
+      if (pic && pic.sig === sig && !(pic.r4wait && window.DWRoomArtR4.bakeReady(zi, pic.r4wait))) { if (pj) self.cancel(k); return; }
       if (pj && pj.sig === sig) return;
       if (pj) self.cancel(k);
       self.start(k, row, col, sig, base, pri);
@@ -418,19 +420,28 @@
 
   function weaponOf(p) { return p.weapons && p.weapons.length ? p.weapons[0] : null; }
 
+  var R4_FEET_UP = 0.375 * 64;
   function drawPeople(ctx, base, zi, toScreen, view, tMs) {
     spriteFallbacks = 0;
-    var out = { people: 0, zombies: 0, freak: 0, weapons: [] }, z = ZOOMS[zi];
+    var out = { people: 0, zombies: 0, freak: 0, weapons: [], r4: 0, r4wait: 0 }, z = ZOOMS[zi], R4 = window.DWRoomArtR4 && window.DWRoomArtR4Atlas ? window.DWRoomArtR4 : null;
     var zx = {}; if (base.wave) base.zombies.forEach(function (q) { if (q.alive) (zx[q.f] = zx[q.f] || []).push(q.x); });
+    var feet = R4 ? Math.round(R4_FEET_UP * z.s) : 0, padX = 140 * z.s, padY = 160 * z.s;
     base.people.forEach(function (p, idx) {
       if (!p.alive) return;
       var st = LF.personState(base, p, tMs), pt = toScreen(st.x, SKY + st.f * FH + IH);
-      var wpn = weaponOf(p);
+      var wpn = weaponOf(p), anim = st.anim, ms = st.ms, facing = st.facing, zc = Infinity;
+      (zx[st.f] || []).forEach(function (qx) { zc = Math.min(zc, Math.abs(qx - p.x)); });
+      if (R4) {
+        if (pt[0] < -padX || pt[0] > view.w + padX || pt[1] < -padY || pt[1] > view.h + padY) return;
+        if (LF.scared(st, { zombieCells: zc })) { anim = 'freak'; ms = tMs + p.id * 53; out.freak++; }
+        var role = R4.roleOf(p), fi = R4.frameOf(role, anim, ms, st.dist, zi);
+        if (R4.person(ctx, zi, role, anim, fi, facing, pt[0], pt[1] - feet, wpn)) out.r4++; else out.r4wait++;
+        out.people++; out.weapons.push([p.id, wpn || 0]); return;
+      }
       if (zi === 0) { if (pt[0] < -4 || pt[0] > view.w || pt[1] < -8 || pt[1] > view.h + 8) return; ctx.fillStyle = p.armed ? '#d8c890' : '#e8e0d0'; ctx.fillRect(pt[0] - 2, pt[1] - 8, 4, 7);
         if (wpn) { ctx.fillStyle = '#3a3d42'; if (wpn === 'rifle') ctx.fillRect(pt[0] + 2, pt[1] - 10, 1, 7); else ctx.fillRect(pt[0] + 2, pt[1] - 5, 2, 1); }
         out.people++; out.weapons.push([p.id, wpn || 0]); return; }
-      var SP = ART[zi].SP, anim = st.anim, ms = st.ms, facing = st.facing, zc = Infinity;
-      (zx[st.f] || []).forEach(function (qx) { zc = Math.min(zc, Math.abs(qx - p.x)); });
+      var SP = ART[zi].SP;
       if (LF.scared(st, { zombieCells: zc })) { anim = 'freak'; ms = tMs + p.id * 53; out.freak++; }
       var px = pt[0] - SP.CENTER_X, py = pt[1] - 10 * z.s - SP.FOOT_Y;
       if (px > view.w || py > view.h || px + SP.FRAME_W < 0 || py + SP.FRAME_H < 0) return;
@@ -439,6 +450,12 @@
     base.zombies.forEach(function (q) {
       if (!q.alive) return;
       var st = LF.zombieState(base, q, tMs), pt = toScreen(st.x, SKY + st.f * FH + IH);
+      if (R4) {
+        if (pt[0] < -padX || pt[0] > view.w + padX || pt[1] < -padY || pt[1] > view.h + padY) return;
+        var zr = R4.zombieRole(st.look), zf = R4.frameOf(zr, 'zwalk', 0, st.dist, zi);
+        if (R4.person(ctx, zi, zr, 'zwalk', zf, st.facing, pt[0], pt[1] - feet, null)) out.r4++; else out.r4wait++;
+        out.zombies++; return;
+      }
       if (zi === 0) { if (pt[0] < -4 || pt[0] > view.w || pt[1] < -8 || pt[1] > view.h + 8) return; ctx.fillStyle = '#7e9a5e'; ctx.fillRect(pt[0] - 2, pt[1] - 8, 4, 7); out.zombies++; return; }
       var SP = ART[zi].SP, px = pt[0] - SP.CENTER_X, py = pt[1] - 10 * z.s - SP.FOOT_Y;
       if (px > view.w || py > view.h || px + SP.FRAME_W < 0 || py + SP.FRAME_H < 0) return;

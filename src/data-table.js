@@ -33,6 +33,8 @@
     .forEach(function (s) { add('slots.' + s[0], s[1], 'LOCKED', s[2], 2, { row: s[0] === 'commandCenter' || s[0] === 'barracks' || s[0] === 'storage' || s[0] === 'stairs' || s[0] === 'dormitory' ? 'slots.commandCenter / barracks / storage / stairs / dormitory' : 'slots.' + s[0] }); });
   add('slots.maintenancePerFloorShift', 1, 'LOCKED', 'DD L594, L598, L608', 2);
 
+  add('slots.recRoom', 0, 'PROPOSED', 'none ruled; closest comparable room = dormitory (DD L54, L75: 0 workers); PP L1264 says rec room slots not given', 2, { row: 'slots.recRoom', label: 'PROPOSED by Game Builder 2026-12-04 (rec room panel crash fix)', newRow: true });
+
   add('plant.perWorkerByTier', [10, 20, 30], 'LOCKED', 'DD L171, L412', 3, { row: 'plant.perWorker by tier' });
   add('plant.selfDraw', 0, 'LOCKED', 'DD L412', 3);
   add('plant.startLevel', 20, 'LOCKED', 'DD L171; PP L178', 3, { note: 'DERIVED from perWorker x 2 workers; kept as a check value, not read by the engine' });
@@ -326,11 +328,11 @@
   add('camera.topTiltDeg', 30, 'UNUSED-PHASE', 'DD L590; plan r2f PLAN.md L510', 18, { newRow: 'M2 S5', label: 'UNUSED-PHASE: phase 2 and 3 only; nothing in phase 1 reads it' });
   add('light.ambientFrom', { deg: 45, from: 'upper left' }, 'UNUSED-PHASE', 'DD L590; plan r2f PLAN.md L511', 18, { newRow: 'M2 S5', label: 'UNUSED-PHASE: phase 2 and 3 only' });
   add('light.visibilityMask', 'none', 'UNUSED-PHASE', 'DD L590 (phase 3 uses lighting rules to hide unseen areas); plan r2f PLAN.md L511 (a place for a visibility mask; nothing is drawn with it)', 18, { newRow: 'M2 S5', label: 'UNUSED-PHASE: phase 1 shows everything' });
-  add('camera.zoomStops', ['fit', 0.5, 1, 2], 'GB-PICK', 'DD L570 (zoom levels tunable), DD L596 (Q31 zoom scales the grid cell); plan m2-plan-r1 QUESTIONS M2-Q6; r2f D L264', 18, { newRow: 'M2 S5', note: GBP + '. "fit" = the whole base fits the view (base grid stop).' });
-  add('camera.defaultZoom', 'fit', 'LOCKED', 'DD L570; r2f D L265', 18, { newRow: 'M2 S5' });
+  add('camera.zoomStops', [1], 'LOCKED', 'the designer 2:24 PM 2026-12-04 via design (fixed view: the base at ONE set distance = the normal zoom, panning only, no pinch or zoom button; tap a room to zoom into it at close detail); was fit, 0.5, 1, 2', 18, { newRow: 'M2 S5', note: 'one set view; the overview bake is no longer used' });
+  add('camera.defaultZoom', 1, 'LOCKED', 'the designer 2:24 PM 2026-12-04 via design (fixed view: the base at ONE set distance = the normal zoom, panning only, no pinch or zoom button; tap a room to zoom into it at close detail); was fit', 18, { newRow: 'M2 S5' });
   add('camera.flyMs', 450, 'ENGINE', 'src/app.js r5 FLY_MS (look-r8-fix C: tap a room, the camera flies in); engine timing, not a game rule', 18, { newRow: 'M2 S5', row: 'camera.flyMs' });
   add('camera.roomViewFrac', 0.2, 'ENGINE', 'src/app.js r5 viewCenter/camFor (M2 S9: the tapped room sits near the top, the tap panel is under it); layout, not a game rule', 18, { newRow: 'M2 S5', row: 'camera.roomViewFrac' });
-  add('camera.roomFloorFrac', 0.35, 'GB-PICK', 'plan m2-plan-r1 S9 (tap panel under the room needs room on small phones; DD L570 gives no number): the tapped room is shown at the biggest native zoom at which one floor is at most this share of the view height', 18, { newRow: 'M2 S9', note: GBP });
+  add('camera.roomFloorFrac', 1, 'GB-PICK', 'plan m2-plan-r1 S9 (was 0.35); the designer 2:24 PM 2026-12-04 via design (fixed view: the base at ONE set distance = the normal zoom, panning only, no pinch or zoom button; tap a room to zoom into it at close detail): the tapped room is shown at the biggest native zoom at which one floor is at most this share of the view height (1 = close whenever one floor fits the view)', 18, { newRow: 'M2 S9', note: GBP });
   add('scenes.phase1', ['menu', 'credits', 'base'], 'LOCKED', 'plan r2f PLAN.md L513 (scene registry: menu, credits, base; loadout and Tribunal register later); DD L590 (Q5 Tribunal is a fade-in room scene, held for M3)', 18, { newRow: 'M2 S5' });
 
   add('grid.digGameMinutes', 60, 'GB-PICK', 'sim.js L28 ("NO PLAN VALUE; placeholder"); plan m2-plan-r1 QUESTIONS M2-Q3 option A', 18, { newRow: 'M2 S6', note: GBP });

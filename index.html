@@ -38,7 +38,6 @@
   #menu { position: fixed; left: 0; right: 0; bottom: 0; top: 94px; background: rgba(20,20,20,.94); display: none; z-index: 6; padding: 16px; overflow: auto; }
   #menu.open { display: block; }
   #bottomBar { display: none; }
-  #zoomBtn { position: fixed; right: 8px; bottom: 8px; z-index: 4; min-width: 56px; min-height: 56px; background: #555; color: #eee; border: 1px solid #777; border-radius: 8px; font: 600 17px system-ui, sans-serif; padding: 0 10px; }
   #turnPhone { position: fixed; left: 8px; right: 8px; bottom: 74px; z-index: 30; display: none; text-align: center; pointer-events: none; font: 700 18px/1.3 system-ui, sans-serif; color: #ffd27a; background: rgba(10,12,16,.92); border: 2px solid #ffd27a; border-radius: 8px; padding: 8px 12px; }
   @media (orientation: portrait) { #turnPhone { display: block; } }
   html.layout-compact #label { display: none; }
@@ -119,7 +118,6 @@
 <button id="gmClose">Close</button>
 </div>
 <canvas id="view"></canvas>
-<button id="zoomBtn" aria-label="Zoom"></button>
 <div id="turnPhone"></div>
 <div id="bottomBar"></div>
 <div id="roomPanel"><b id="rpTitle"></b><div id="rpJob"></div><div id="rpWorkers"></div><div id="rpPower"></div><div id="rpReadouts"></div><div id="rpMsg"></div><div id="ccActions"><button id="ccExplore"></button><button id="ccEasy"></button><button id="ccMedium"></button><button id="ccHard"></button></div><button id="rpAdd"></button><button id="rpBuildRoom"></button><button id="rpStairs"></button><button id="rpClose"></button><div id="rpActions"></div><div id="rpSchedule"></div></div>
@@ -179,8 +177,8 @@
 <script src="src/rooms.js"></script>
 <script src="src/life.js"></script>
 <script src="src/look.js"></script>
-<script src="roomart-r3/roomart-r3-atlas.js"></script>
-<script src="roomart-r3/dw-roomart-r3.js"></script>
+<script src="roomart-r4/roomart-r4-atlas.js"></script>
+<script src="roomart-r4/dw-roomart-r4.js"></script>
 <script src="src/gestures.js"></script>
 <script src="src/layout.js"></script>
 <script src="src/app.js"></script>
