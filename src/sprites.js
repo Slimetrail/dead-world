@@ -72,7 +72,8 @@
 
   function drawFigure(v, P, opts) {
     opts = opts || {};
-    var img = new R.Img(FW, FH, R.SS), seed = (v.seed || 7) + (opts.armed ? 100 : 0);
+    var WPN = weaponKind(opts.weapon != null ? opts.weapon : opts.armed);
+    var img = new R.Img(FW, FH, R.SS), seed = v.seed || 7;
     var rs = rp(v.skin), rh = rp(v.hair), rt = rp(v.top), rpn = rp(v.pants), rsh = rp(v.shoes);
     var rv = v.vest ? rp(v.vest) : null, rpa = v.patch != null ? rp(v.patch) : null, rhat = v.hat != null ? rp(v.hat) : null, rck = v.check ? rp(v.check) : null;
     var bob = P.bob, lean = P.lean, hx = CX + lean * 10, hipY = 49 + bob, shY = 25 + bob + P.hunch, cxT = CX + lean * 5;
@@ -275,35 +276,66 @@
       part('cap', [hx0, hy0, tx, ty, 0.75], rp(0x8a6038), function (xi, yi, nx, ny) { return R.tone(rp(0x8a6038), R.toneFor(nx, ny, Math.sin(R.SC.fx * 4) * 0.15)); });
       part('cap', [tx - px * 2.6, ty - py * 2.6, tx + px * 3, ty + py * 3, 1.3], rp(0x8a8e94), function (xi, yi, nx, ny) { return R.tone(rp(0x8a8e94), R.toneFor(nx, ny, 0) + (ny < -0.4 ? 0.8 : 0)); });
     }
-    function drawRifle() {
-      var x0 = cxT - 7, y0 = shY - 6, x1 = cxT + 3, y1 = hipY + 6;
-      part('cap', [x0, y0, x1 - (x1 - x0) * 0.38, y1 - (y1 - y0) * 0.38, 0.9], rp(0x4a4c50), function (xi, yi, nx, ny) { return R.tone(rp(0x4a4c50), R.toneFor(nx, ny, 0)); });
-      part('tap', [x1 - (x1 - x0) * 0.4, y1 - (y1 - y0) * 0.4, x1, y1, 1.3, 2], rp(0x6a4a30), function (xi, yi, nx, ny) { return R.tone(rp(0x6a4a30), R.toneFor(nx, ny, Math.sin(R.SC.fy * 2) * 0.1)); });
-      R.capsule(img, cxT + 5, shY - 1, cxT - 2, hipY + 2, 0.45, function () { return R.tone(rp(0x5a4a36), 1.6); });
+
+    var STEEL = 0x8c9198, GUNMETAL = 0x4e5258, GRIP = 0x2e2c2a, WOOD = 0x8e5e34, BATWOOD = 0xb88a52, TAPE = 0x2a2a2e, HGUN = 0x6a7078;
+    function shaded(hex, bias) { return function (xi, yi, nx, ny) { return R.tone(rp(hex), R.toneFor(nx, ny, 0, bias || 0) + (ny < -0.45 ? 0.7 : 0)); }; }
+    function rifleAlong(x0, y0, x1, y1) {
+      function at(t) { return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]; }
+      var a = at(0), b = at(0.34), c = at(0.56), d = at(1), m = at(0.47), ux = (x1 - x0), uy = (y1 - y0), L = Math.sqrt(ux * ux + uy * uy), px = uy / L, py = -ux / L;
+      part('tap', [a[0], a[1], b[0], b[1], 2.1, 1.3], rp(WOOD), shaded(WOOD));
+      part('cap', [b[0], b[1], c[0], c[1], 1.35], rp(GUNMETAL), shaded(GUNMETAL));
+      part('cap', [m[0], m[1], m[0] + px * 3.2, m[1] + py * 3.2, 0.75], rp(GRIP), shaded(GRIP));
+      part('cap', [c[0], c[1], d[0], d[1], 0.7], rp(STEEL), shaded(STEEL));
+      part('cap', [at(0.6)[0], at(0.6)[1], at(0.82)[0], at(0.82)[1], 1.05], rp(WOOD), shaded(WOOD, -0.2));
+    }
+    function drawRifleSlung() { rifleAlong(cxT - 6, hipY + 4, cxT + 6, shY - 11); R.capsule(img, cxT + 5, shY - 1, cxT - 2, hipY + 2, 0.45, function () { return R.tone(rp(0x5a4a36), 1.6); }); }
+    function drawRifleHeld() { rifleAlong(cxT - 5, hipY + 1, cxT + 10, shY - 9); R.capsule(img, cxT + 5, shY - 1, cxT - 2, hipY + 2, 0.45, function () { return R.tone(rp(0x5a4a36), 1.6); }); }
+    function heldDir(A) { var fa = A[6]; return [Math.sin(fa), Math.cos(fa)]; }
+    function drawHandgun(A) {
+      var u = heldDir(A), px = -u[1], py = u[0], hx0 = A[4] + u[0] * 1.6, hy0 = A[5] + u[1] * 1.6;
+      part('cap', [hx0 - px * 0.4, hy0 - py * 0.4, hx0 + px * 3.2, hy0 + py * 3.2, 0.95], rp(GRIP), shaded(GRIP));
+      part('cap', [hx0 + px * 3.0 - u[0] * 1.2, hy0 + py * 3.0 - u[1] * 1.2, hx0 + px * 3.0 + u[0] * 7.6, hy0 + py * 3.0 + u[1] * 7.6, 1.3], rp(HGUN), shaded(HGUN));
+    }
+    function drawHolster() { part('cap', [hx + 3.6, hipY - 1, hx + 4.4, hipY + 6, 1.5], rp(GRIP), shaded(GRIP)); part('cap', [hx + 3.4, hipY - 2.4, hx + 7.4, hipY - 2.8, 1.0], rp(HGUN), shaded(HGUN)); }
+    function drawMelee(x0, y0, x1, y1, kind) {
+      if (kind === 'bat') { part('tap', [x0, y0, x1, y1, 0.85, 1.75], rp(BATWOOD), shaded(BATWOOD)); part('cap', [x0, y0, x0 + (x1 - x0) * 0.25, y0 + (y1 - y0) * 0.25, 0.95], rp(TAPE), shaded(TAPE)); }
+      else { part('cap', [x0, y0, x1, y1, 0.85], rp(STEEL), function (xi, yi, nx, ny, t) { var c = shaded(STEEL)(xi, yi, nx, ny); return R.fbm(R.SC.fx * 0.8, R.SC.fy * 0.8, seed + 71) > 0.62 ? R.lerpC(c, [120, 70, 40], 0.45) : c; });
+        part('cap', [x1 - (x1 - x0) * 0.08, y1 - (y1 - y0) * 0.08, x1, y1, 1.15], rp(GUNMETAL), shaded(GUNMETAL)); }
+    }
+    function drawHeld(A) {
+      var u = heldDir(A), hx0 = A[4] + u[0] * 1.2, hy0 = A[5] + u[1] * 1.2;
+      if (WPN === 'handgun') drawHandgun(A);
+      else if (WPN === 'pipe' || WPN === 'bat') drawMelee(hx0 - u[0] * 3, hy0 - u[1] * 3, hx0 + u[0] * 15, hy0 + u[1] * 15, WPN);
     }
     var LB = legAt(P.thighB, P.kneeB), LF = legAt(P.thighF, P.kneeF), AB = armAt(P.armB), AF = armAt(P.armF);
-    if (opts.armed) drawRifle();
+    var busy = !!P.tool || !!P.carry;
 
     function layered(fn) { var base = img; img = new R.Img(FW, FH, R.SS); fn(); var L = img; img = base; R.castShadow(img, L, 0, 0, 0.7, 0.6, 170); img.blit(L, 0, 0); }
     drawArm(AB, true); drawLeg(LB, true); drawTorso();
+    if (WPN === 'rifle' && busy) layered(drawRifleSlung);
+    if ((WPN === 'pipe' || WPN === 'bat') && busy) layered(function () { drawMelee(cxT + 4, hipY + 8, cxT - 6, shY - 4, WPN); });
     layered(function () { drawLeg(LF, false); });
     layered(drawHead);
     if (P.carry) layered(drawCrate);
-    layered(function () { drawArm(AF, false); drawTool(AF); });
+    if (WPN === 'rifle' && !busy) layered(drawRifleHeld);
+    if (WPN === 'handgun' && busy) layered(drawHolster);
+    layered(function () { drawArm(AF, false); drawTool(AF); if (!busy) drawHeld(AF); });
     return img;
   }
 
+  var WEAPONS = ['rifle', 'handgun', 'pipe', 'bat'];
+  function weaponKind(w) { return w === true ? 'rifle' : WEAPONS.indexOf(w) >= 0 ? w : null; }
   var cache = {}, timing = { frames: 0, ms: 0 };
   function now() { return typeof performance !== 'undefined' ? performance.now() : Date.now(); }
   function frame(variant, anim, i, facing, armed) {
-    var k = variant + '|' + anim + '|' + i + '|' + facing + '|' + (armed ? 1 : 0);
+    var k = variant + '|' + anim + '|' + i + '|' + facing + '|' + (weaponKind(armed) || 0);
     if (cache[k]) return cache[k];
     var zi = typeof variant === 'string' && variant.charAt(0) === 'Z' ? (+variant.slice(1) || 0) % ZOMBIES.length : -1;
     var t0 = now(), v = zi >= 0 ? ZOMBIES[zi] : VARIANTS[variant % VARIANTS.length];
     v.seed = zi >= 0 ? 501 + zi * 37 : 11 + 17 * (variant % VARIANTS.length);
     R.MIRROR.on = facing < 0;
     var P = pose(anim, i % ANIMS[anim].frames); if (zi > 0) P = zPose(P, anim, zi);
-    var art; try { art = drawFigure(v, P, { armed: armed }); } finally { R.MIRROR.on = false; }
+    var art; try { art = drawFigure(v, P, { weapon: weaponKind(armed) }); } finally { R.MIRROR.on = false; }
     var img = R.bake(art); if (facing < 0) img = R.flipX(img);
     timing.frames++; timing.ms += now() - t0;
     cache[k] = img; return img;
@@ -317,6 +349,6 @@
     return out;
   }
   return { FRAME_W: FW * R.ART, FRAME_H: FH * R.ART, FOOT_Y: FOOT_Y * R.ART, CENTER_X: CX * R.ART,
-    VARIANTS: VARIANTS, ZOMBIE: ZOMBIE, ZOMBIES: ZOMBIES, ZPOSE: ZPOSE, ANIMS: ANIMS, frame: frame, frameIndex: frameIndex, sheet: sheet, pose: pose, _cache: cache, timing: timing };
+    VARIANTS: VARIANTS, WEAPONS: WEAPONS, weaponKind: weaponKind, ZOMBIE: ZOMBIE, ZOMBIES: ZOMBIES, ZPOSE: ZPOSE, ANIMS: ANIMS, frame: frame, frameIndex: frameIndex, sheet: sheet, pose: pose, _cache: cache, timing: timing };
 });
 

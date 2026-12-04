@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var L = window.DWLines, $ = function (id) { return document.getElementById(id); };
+  var L = window.DWLines, D = window.DWData, SF = function () { return window.DWSoundFlow || { creditsStart: function () {}, menuShown: function () {}, menuClosed: function () {} }; }, $ = function (id) { return document.getElementById(id); };
   var skip = !!(window.DWBoot && window.DWBoot.skipStart);
   var doneTimer = 0, st = skip ? 'play' : 'splash', panel = null, confirmNew = false, tut = null, log = [];
   function note(x) { log.push({ at: Math.round(performance.now()), what: x }); }
@@ -10,8 +10,10 @@
     T('mmTitle', L.menu.title); T('mmContinue', L.menu.cont); T('mmNew', L.menu.newGame); T('mmSettings', L.menu.settings); T('mmCredits', L.menu.credits); T('mmUpdate', L.update.item); T('mmUpdateNow', L.update.now); T('mmVersion', L.update.version.replace('{v}', window.DWPwa ? window.DWPwa.VERSION : '?'));
     T('setTitle', L.settings.title); T('setReplay', L.settings.replay); T('setBack', L.menu.back); T('crBack', L.menu.back); T('crTitle', L.credits.title);
     T('crFaith', L.credits.faith); T('tutSkip', L.tutorialButtons.skip); T('tutGot', L.tutorialButtons.gotIt); T('waveSign', L.waveSign);
-    T('rpAdd', L.room.addWorker); T('rpClose', L.room.close);
-    var ul = $('crLines'); if (ul) { ul.innerHTML = ''; L.credits.lines.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }); }
+    T('rpAdd', L.room.addWorker); T('rpClose', L.room.close); T('rpBuildRoom', L.roomBuild.room); T('rpStairs', L.roomBuild.stairs); T('gmBuild', L.gameMenu.build); T('gmClose', L.gameMenu.close);
+    if (window.DWCredits) window.DWCredits.render($('crLines'));
+    T('cpTitle', L.credits.title); T('cpFaith', L.credits.faith); T('cpCountLabel', L.credits.counter);
+    if (window.DWCredits) { window.DWCredits.render($('cpLines')); }
     syncSettings();
   }
   function syncSettings() {
@@ -21,10 +23,20 @@
   function openMenu() {
     st = 'menu'; panel = null; confirmNew = false; T('mmMsg', ''); $('mmUpdateNow').hidden = true;
     $('mmContinue').hidden = !(window.DWApp && window.DWApp.hasSave());
-    show('mainMenu', true); show('settingsPanel', false); show('creditsPanel', false); note('menu');
+    if (window.DWApp && window.DWApp.oldSaveNotice && window.DWApp.oldSaveNotice()) { T('mmMsg', L.menu.oldSave); note('old-save-notice'); }
+    show('creditsPage', false); show('mainMenu', true); show('settingsPanel', false); show('creditsPanel', false); note('menu'); SF().menuShown();
   }
-  function closeMenu() { show('mainMenu', false); show('settingsPanel', false); show('creditsPanel', false); panel = null; }
+  function closeMenu() { show('mainMenu', false); show('settingsPanel', false); show('creditsPanel', false); panel = null; SF().menuClosed(); }
   function openPanel(id) { panel = id; show('settingsPanel', id === 'settingsPanel'); show('creditsPanel', id === 'creditsPanel'); syncSettings(); note(id); }
+
+  var creditsTimer = 0, creditsT0 = 0;
+  function startCredits() {
+    st = 'credits'; creditsT0 = performance.now(); show('creditsPage', true); note('credits'); SF().creditsStart();
+    var secs = D.v('credits.pageSec'), msps = D.v('engine.msPerSec'), n = $('cpCountN');
+    function paint() { var left = Math.max(0, secs - (performance.now() - creditsT0) / msps); if (n) n.textContent = Math.ceil(left); }
+    paint(); creditsTimer = setInterval(paint, D.v('audio.tickMs'));
+    setTimeout(function () { clearInterval(creditsTimer); if (n) n.textContent = '0'; if (st === 'credits') openMenu(); }, secs * msps);
+  }
   function play() { closeMenu(); st = 'play'; note('play'); }
 
   var STEPS = ['room', 'assign', 'dig', 'build', 'wave'];
@@ -63,8 +75,9 @@
     function elRect(e) { var r = e && e.getBoundingClientRect(); return r && r.width ? { left: r.left, top: r.top, width: r.width, height: r.height } : null; }
     if (id === 'room') return A.roomRect(0);
     if (id === 'assign') return A.roomPanelRoom ? elRect($('rpAdd')) : A.roomRect(0);
-    if (id === 'dig') return A.mode !== 'dig' ? elRect($('bDig')) : tut.cells.dig && A.screenRect(tut.cells.dig.f, tut.cells.dig.x, 1);
-    if (id === 'build') return A.mode !== 'room' ? elRect($('bRoom')) : tut.cells.build && A.screenRect(tut.cells.build.f, tut.cells.build.x, 2);
+    function menuOr(bid) { return A.gameMenuOpen ? elRect($(bid)) : elRect($('menuBtn')); }
+    if (id === 'dig') return A.mode !== 'dig' ? menuOr('bDig') : tut.cells.dig && A.screenRect(tut.cells.dig.f, tut.cells.dig.x, 1);
+    if (id === 'build') return A.mode !== 'room' ? menuOr('bRoom') : tut.cells.build && A.screenRect(tut.cells.build.f, tut.cells.build.x, 2);
     if (id === 'wave') return elRect($('waveSign'));
     return el;
   }
@@ -119,11 +132,11 @@
     A.on('room', function () { stepDone('build'); });
     requestAnimationFrame(placeRing);
     if (skip) return;
-    window.SlimeSplash.whenDone(function () { note('splash-fade'); openMenu(); });
+    window.SlimeSplash.whenDone(function () { note('splash-fade'); startCredits(); });
   }
   window.DWStart = {
     holdsClock: function () { return st !== 'play'; },
-    blocksInput: function () { return st === 'splash' || st === 'menu'; },
+    blocksInput: function () { return st === 'splash' || st === 'credits' || st === 'menu'; },
     state: function () { return st; }, panel: function () { return panel; }, step: function () { return tut ? STEPS[tut.i] : null; }, log: log,
     openMenu: openMenu, startTutorial: startTutorial, STEPS: STEPS
   };

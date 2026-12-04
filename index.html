@@ -12,7 +12,7 @@
   html, body { margin: 0; height: 100%; background: #222; color: #ddd; font: 14px/1.3 monospace; overflow: hidden; }
   #top { position: fixed; top: 0; left: 0; right: 0; z-index: 5; }
   #label { background: #000; color: #fff; text-align: center; line-height: 18px; padding: 4px 6px; font-weight: bold; font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
-  #ticker { background: #151515; border-bottom: 1px solid #444; overflow: hidden; box-sizing: border-box; padding: 4px 8px; height: 26px; }
+  #ticker { background: #151515; border-bottom: 1px solid #444; overflow: hidden; box-sizing: border-box; padding: 4px 8px; min-height: 26px; display: flex; align-items: center; }
   #tickerLine, #tickerMeasure { display: block; white-space: normal; overflow-wrap: anywhere; line-height: 18px; font-family: monospace; font-size: 13px; }
   #tickerLine { color: #e6e6e6; }
   #tickerMeasure { position: absolute; left: -10000px; top: 0; visibility: hidden; }
@@ -20,19 +20,28 @@
   #tickerLine.status { color: #9fd3ff; }
   #tickerLine.roll { animation: roll .35s steps(7, end); }
   @keyframes roll { from { transform: translateY(var(--roll, 28px)); } to { transform: translateY(0); } }
-  #hud { background: #333; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; padding: 4px 8px; }
-  #hud button { background: #555; color: #eee; border: 1px solid #777; font: inherit; min-height: 32px; padding: 0 8px; }
+  #topRow { display: flex; align-items: stretch; }
+  #topRow #ticker { flex: 1 1 auto; min-width: 0; }
+  #menuBtn { flex: 0 0 auto; max-width: 96px; min-height: 48px; min-width: 48px; background: #151515; color: #cfcfcf; border: 0; border-left: 1px solid #444; border-bottom: 1px solid #444; font: 11px/1.25 monospace; padding: 0 6px; display: flex; align-items: center; gap: 5px; text-align: left; }
+  #menuClock { white-space: pre-line; }
+  #menuBtn.mode { color: #ffd27a; } #menuIcon { font-size: 16px; }
+  #gameMenu { position: fixed; right: 0; top: 30px; width: min(340px, 100vw); box-sizing: border-box; z-index: 7; display: none; background: #333; border: 1px solid #777; border-top: 0; padding: 8px; max-height: 80vh; overflow: auto; }
+  #gameMenu.open { display: block; }
+  #gmClock { color: #eee; font-size: 14px; padding: 4px 2px 8px; }
+  #hud { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #hud button, #gmClose { background: #555; color: #eee; border: 1px solid #777; font: 600 17px system-ui, sans-serif; min-height: 48px; padding: 0 12px; }
   #hud button.on { background: #999; color: #000; }
-  #clock { min-width: 180px; } #status { margin-left: auto; color: #bbb; font-size: 12px; overflow-wrap: anywhere; }
+  .gmHead { flex: 1 0 100%; color: #bbb; font-size: 12px; padding-top: 6px; }
+  #gmClose { margin-top: 8px; width: 100%; }
+  #status { color: #bbb; font-size: 12px; overflow-wrap: anywhere; padding-top: 6px; }
   canvas#view { position: fixed; top: 94px; left: 0; image-rendering: crisp-edges; image-rendering: pixelated; touch-action: none; }
   #menu { position: fixed; left: 0; right: 0; bottom: 0; top: 94px; background: rgba(20,20,20,.94); display: none; z-index: 6; padding: 16px; overflow: auto; }
   #menu.open { display: block; }
   #bottomBar { display: none; }
+  #zoomBtn { position: fixed; right: 8px; bottom: 8px; z-index: 4; min-width: 56px; min-height: 56px; background: #555; color: #eee; border: 1px solid #777; border-radius: 8px; font: 600 17px system-ui, sans-serif; padding: 0 10px; }
+  #turnPhone { position: fixed; left: 8px; right: 8px; bottom: 74px; z-index: 30; display: none; text-align: center; pointer-events: none; font: 700 18px/1.3 system-ui, sans-serif; color: #ffd27a; background: rgba(10,12,16,.92); border: 2px solid #ffd27a; border-radius: 8px; padding: 8px 12px; }
+  @media (orientation: portrait) { #turnPhone { display: block; } }
   html.layout-compact #label { display: none; }
-  html.layout-compact #hud { padding: 2px 8px; min-height: 0; }
-  html.layout-compact #bottomBar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: #333; gap: 4px; padding: 4px 6px calc(4px + env(safe-area-inset-bottom)); flex-wrap: wrap; }
-  html.layout-compact #bottomBar button { flex: 1 1 auto; background: #555; color: #eee; border: 1px solid #777; font: inherit; min-height: 40px; padding: 0 6px; }
-  html.layout-compact #bottomBar button.on { background: #999; color: #000; }
   .scr { position: fixed; inset: 0; display: none; z-index: 20; background: #0b0d10; color: #e8e8e8; font: 18px/1.35 system-ui, sans-serif; }
   .scr.open { display: block; }
   .scr .col { position: absolute; left: 0; right: 0; top: 12%; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 0 24px; }
@@ -44,33 +53,45 @@
   #mmVersion { color: #8a949e; font-size: 14px; text-align: center; }
   #mmUpdateNow { border-color: #c8a24a; }
   #settingsPanel, #creditsPanel { z-index: 21; }
+  #slsplash .slsplash-tap { display: none !important; }
+  #creditsPage { z-index: 19; }
+  #creditsPage .col { top: 4%; gap: 6px; }
+  #creditsPage h2 { margin: 0; font-size: 22px; }
+  #creditsPage ul { list-style: none; margin: 0; padding: 0; text-align: center; max-width: 92vw; font-size: 17px; line-height: 1.25; }
+  #creditsPage ul.many { columns: 2; column-gap: 28px; text-align: left; }
+  #creditsPage li { margin: 3px 0; break-inside: avoid; }
+  #creditsPage li.outside { font-size: 14px; color: #c9cfd6; }
+  #cpCount { margin-top: 8px; font: 600 20px system-ui, sans-serif; color: #ffd27a; } #cpCount b { font-size: 30px; }
+  #cpFaith { position: absolute; left: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); font: 13px/1.25 system-ui, sans-serif; color: #e9e2c8; }
   #creditsPanel ul { list-style: none; margin: 0; padding: 0 0 8px; text-align: center; }
   #creditsPanel li { margin: 6px 0; }
   #creditsPanel .col { bottom: 104px; overflow: auto; }
   #crFaith { position: absolute; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); max-width: 62vw; display: flex; align-items: center; gap: 8px; font: 13px/1.25 system-ui, sans-serif; color: #e9e2c8; background: #1a1d22; border: 1px solid #5d5640; border-radius: 6px; padding: 6px 8px; }
   #crFaith::before { content: ""; flex: 0 0 auto; width: 14px; height: 20px; background: linear-gradient(#e9d58a,#e9d58a) 5px 0/4px 20px no-repeat, linear-gradient(#e9d58a,#e9d58a) 0 5px/14px 4px no-repeat; }
   #roomPanel { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 8; display: none; background: #1b1f24; color: #eee; border: 2px solid #59626d; border-radius: 8px; padding: 10px 12px; font: 16px/1.3 system-ui, sans-serif; }
-  html.layout-compact #roomPanel { bottom: 104px; }
-  html.layout-compact #tutBox { bottom: 190px; }
   #roomPanel.open { display: block; }
-  #roomPanel b { font-size: 20px; } #roomPanel button { min-height: 44px; font: 600 17px system-ui, sans-serif; margin: 8px 8px 0 0; padding: 0 14px; background: #2f3740; color: #fff; border: 1px solid #6c7783; border-radius: 6px; }
+  #roomPanel b { font-size: 20px; } #roomPanel button { min-height: 48px; font: 600 17px system-ui, sans-serif; margin: 8px 8px 0 0; padding: 0 14px; background: #2f3740; color: #fff; border: 1px solid #6c7783; border-radius: 6px; }
   #rpMsg { color: #ffb070; }
-  #roomPanel, #roomPicker, #teamPanel { max-height: 58vh; overflow: auto; }
-  #roomPanel button, #roomPicker button, #teamPanel button { min-height: 56px; font: 600 20px system-ui, sans-serif; margin: 8px 8px 0 0; padding: 0 16px; background: #555; color: #eee; border: 1px solid #777; border-radius: 0; }
+  #rpPower { display: none; font: 600 18px/1.3 system-ui, sans-serif; color: #e8e8e8; } #roomPanel.plant #rpPower { display: block; } #rpPower .short { color: #ff4d42; }
+  #roomPanel, #roomPicker, #teamPanel, #cellOffer { max-height: 58vh; overflow: auto; }
+  #roomPanel button, #roomPicker button, #teamPanel button, #cellOffer button { min-height: 56px; font: 600 20px system-ui, sans-serif; margin: 8px 8px 0 0; padding: 0 16px; background: #555; color: #eee; border: 1px solid #777; border-radius: 0; }
   #roomPanel button:disabled, #teamPanel button:disabled { color: #aaa; }
   #teamPanel button.on { background: #999; color: #000; }
+  #roomPanel.placed { bottom: auto; margin-top: 6px; max-height: calc(100vh - 14px - var(--rp-top, 0px)); }
+  #rpReadouts .ro { font: 600 16px/1.35 system-ui, sans-serif; } .shiftRow.now { color: #ffd27a; } .shiftRow .who { margin-right: 4px; }
+  #rpReadouts { display: flex; flex-wrap: wrap; gap: 0 16px; } #rpSchedule { display: flex; flex-wrap: wrap; gap: 6px; } .shiftRow { flex: 1 1 190px; border: 1px solid #59626d; padding: 4px 6px; } .shiftRow button { margin: 4px 6px 0 0 !important; padding: 0 10px !important; }
+  #rpJob, #rpWorkers { display: inline-block; margin-right: 14px; } #rpActions { display: inline; } #roomPanel.placed { box-sizing: border-box; overflow: auto; }
   #ccActions { display: none; } #roomPanel.cc #ccActions { display: block; }
-  #roomPicker, #teamPanel { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 8; display: none; background: #1b1f24; color: #eee; border: 2px solid #59626d; border-radius: 8px; padding: 10px 12px; font: 16px/1.3 system-ui, sans-serif; }
-  #roomPicker b, #teamPanel b { display: block; font-size: 20px; }
-  #roomPicker.open, #teamPanel.open { display: block; }
-  html.layout-compact #roomPicker, html.layout-compact #teamPanel { bottom: 104px; }
+  #roomPicker, #teamPanel, #cellOffer { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 8; display: none; background: #1b1f24; color: #eee; border: 2px solid #59626d; border-radius: 8px; padding: 10px 12px; font: 16px/1.3 system-ui, sans-serif; }
+  #roomPicker b, #teamPanel b, #cellOffer b { display: block; font-size: 20px; }
+  #roomPicker.open, #teamPanel.open, #cellOffer.open { display: block; }
   #tutorial { position: fixed; inset: 0; z-index: 9; display: none; pointer-events: none; }
   #tutorial.open { display: block; }
   #tutBox { position: absolute; left: 8px; right: 8px; bottom: 150px; pointer-events: none; background: rgba(10,12,16,.92); color: #fff; border: 2px solid #ffd84a; border-radius: 10px; padding: 10px 12px; font: 600 19px/1.3 system-ui, sans-serif; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   #tutBox.top { bottom: auto; top: 120px; }
-  #tutBox button { pointer-events: auto; min-height: 44px; font: 600 17px system-ui, sans-serif; padding: 0 14px; border-radius: 6px; border: 1px solid #aaa; background: #333; color: #fff; }
+  #tutBox button { pointer-events: auto; min-height: 48px; min-width: 48px; font: 600 17px system-ui, sans-serif; padding: 0 14px; border-radius: 6px; border: 1px solid #aaa; background: #333; color: #fff; }
   #tutLine { flex: 1 1 200px; }
-  #tutSkip { pointer-events: auto; min-height: 44px; font: 600 16px system-ui, sans-serif; padding: 0 14px; border-radius: 6px; border: 1px solid #aaa; background: rgba(30,30,30,.9); color: #fff; }
+  #tutSkip { pointer-events: auto; min-height: 48px; min-width: 48px; font: 600 16px system-ui, sans-serif; padding: 0 14px; border-radius: 6px; border: 1px solid #aaa; background: rgba(30,30,30,.9); color: #fff; }
   #tutRing { position: fixed; display: none; pointer-events: none; border: 4px solid #ffd84a; border-radius: 8px; box-shadow: 0 0 0 3px rgba(0,0,0,.7); }
   #tutRing.open { display: block; }
   #waveSign { position: fixed; left: 50%; top: 45%; margin-left: -110px; width: 220px; display: none; z-index: 9; text-align: center; font: 800 22px/1.2 system-ui, sans-serif; color: #fff; background: #8e1b1b; border: 3px solid #ff6b6b; border-radius: 8px; padding: 10px 0; pointer-events: none; }
@@ -82,27 +103,34 @@
 <script src="slimesplash/splash.js" data-sound="1"></script>
 <script src="src/splash-sharp.js"></script>
 <div id="top">
-<div id="ticker"><span id="tickerLine"></span></div>
+<div id="topRow"><div id="ticker"><span id="tickerLine"></span></div><button id="menuBtn" aria-haspopup="true" aria-expanded="false"><span id="menuIcon">&#9776;</span><span id="menuClock"></span></button></div>
 <span id="tickerMeasure" aria-hidden="true"></span>
+</div>
+<div id="gameMenu">
+<div id="gmClock"><span id="clock"></span></div>
 <div id="hud">
   <button id="bMain" data-order="0">Main menu</button>
-  <button id="bMenu" data-order="1">Menu (pauses)</button>
+  <button id="bMenu" data-order="1">Pause</button>
+  <div id="gmBuild" class="gmHead">Build</div>
   <button id="bDig" data-mode="dig" data-order="2">Dig</button>
   <button id="bRoom" data-mode="room" data-order="3">Room (2)</button>
   <button id="bStairs" data-mode="stairs" data-order="4">Stairs</button>
-  <button id="bWave" data-order="5">Test wave</button>
-  <span id="clock"></span><span id="status"></span>
-</div>
+  </div>
+<button id="gmClose">Close</button>
 </div>
 <canvas id="view"></canvas>
+<button id="zoomBtn" aria-label="Zoom"></button>
+<div id="turnPhone"></div>
 <div id="bottomBar"></div>
-<div id="roomPanel"><b id="rpTitle"></b><div id="rpJob"></div><div id="rpWorkers"></div><div id="rpMsg"></div><div id="ccActions"><button id="ccExplore"></button><button id="ccEasy"></button><button id="ccMedium"></button><button id="ccHard"></button></div><button id="rpAdd"></button><button id="rpClose"></button></div>
+<div id="roomPanel"><b id="rpTitle"></b><div id="rpJob"></div><div id="rpWorkers"></div><div id="rpPower"></div><div id="rpReadouts"></div><div id="rpMsg"></div><div id="ccActions"><button id="ccExplore"></button><button id="ccEasy"></button><button id="ccMedium"></button><button id="ccHard"></button></div><button id="rpAdd"></button><button id="rpBuildRoom"></button><button id="rpStairs"></button><button id="rpClose"></button><div id="rpActions"></div><div id="rpSchedule"></div></div>
 <div id="roomPicker"></div>
+<div id="cellOffer"></div>
 <div id="teamPanel"></div>
 <div id="waveSign"></div>
 <div id="tutorial"><div id="tutRing"></div><div id="tutBox"><span id="tutLine"></span><button id="tutGot"></button><button id="tutSkip"></button></div></div>
 <div id="mainMenu" class="scr"><div class="col"><h1 id="mmTitle"></h1><button id="mmContinue" hidden></button><button id="mmNew"></button><button id="mmSettings"></button><button id="mmCredits"></button><button id="mmUpdate"></button><button id="mmUpdateNow" hidden></button><div id="mmMsg"></div><div id="mmVersion"></div></div></div>
 <div id="settingsPanel" class="scr"><div class="col"><h2 id="setTitle"></h2><button id="setSound"></button><button id="setReplay"></button><button id="setLayout"></button><button id="setBack"></button></div></div>
+<div id="creditsPage" class="scr"><div class="col"><h2 id="cpTitle"></h2><ul id="cpLines"></ul><div id="cpCount" aria-live="off"><span id="cpCountLabel"></span> <b id="cpCountN"></b></div></div><div id="cpFaith"></div></div>
 <div id="creditsPanel" class="scr"><div class="col"><h2 id="crTitle"></h2><ul id="crLines"></ul><button id="crBack"></button></div><div id="crFaith"></div></div>
 <div id="menu">
   <h2>Menu: base clock paused (E1)</h2>
@@ -110,20 +138,55 @@
   <table id="settings"></table>
   <p><button id="bClose">Close menu (clock resumes)</button></p>
 </div>
-<script src="src/sim.js"></script>
+
+<script src="src/data-table.js"></script>
+<script src="src/rng.js"></script>
+<script src="src/rules-clock.js"></script>
+<script src="src/rules-staffing.js"></script>
+<script src="src/rules-power.js"></script>
+<script src="src/rules-break.js"></script>
+<script src="src/rules-tired.js"></script>
+<script src="src/rules-grime.js"></script>
+<script src="src/rules-food.js"></script>
+<script src="src/rules-health.js"></script>
+<script src="src/rules-storage.js"></script>
+<script src="src/rules-mission.js"></script>
+<script src="src/rules-world.js"></script>
+<script src="src/rules-tribunal.js"></script>
+<script src="src/rules-morale.js"></script>
+<script src="src/rules-rooms.js"></script>
+<script src="src/rules-research.js"></script>
+<script src="src/rules-exile.js"></script>
+<script src="src/rules-gear.js"></script>
+<script src="src/rules-misc.js"></script>
+<script src="src/names-data.js"></script>
+<script src="src/rules-names.js"></script>
+<script src="src/rules-actions.js"></script>
+<script src="src/base-grid.js"></script>
+<script src="src/camera.js"></script>
+<script src="src/light.js"></script>
+<script src="src/scenes.js"></script>
+<script src="src/page-base.js"></script>
+<script src="src/panel-data.js"></script>
 <script src="src/chunks.js"></script>
 <script src="src/ticker-lines.js"></script>
 <script src="src/ticker.js"></script>
 <script src="src/tutorial-lines.js"></script>
+<script src="src/credits-data.js"></script>
+<script src="src/credits.js"></script>
 <script src="src/raster.js"></script>
 <script src="src/sprites.js"></script>
 <script src="src/rooms.js"></script>
 <script src="src/life.js"></script>
 <script src="src/look.js"></script>
+<script src="roomart-r3/roomart-r3-atlas.js"></script>
+<script src="roomart-r3/dw-roomart-r3.js"></script>
 <script src="src/gestures.js"></script>
 <script src="src/layout.js"></script>
 <script src="src/app.js"></script>
 <script src="src/pwa.js"></script>
+<script src="src/sound-flow.js"></script>
 <script src="src/startflow.js"></script>
+<script src="src/autostart.js"></script>
 </body>
 </html>

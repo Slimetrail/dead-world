@@ -393,43 +393,48 @@
   }
   var spritePending = [new Map(), new Map(), new Map()], spriteFallbacks = 0;
   function spriteCanvas(zi, variant, anim, idx, facing, armed) {
-    var m = spriteCache[zi], k = variant + '|' + anim + '|' + idx + '|' + facing + '|' + (armed ? 1 : 0), hit = m.get(k);
+    var wk = armed || 0, m = spriteCache[zi], k = variant + '|' + anim + '|' + idx + '|' + facing + '|' + wk, hit = m.get(k);
     if (hit) { m.delete(k); m.set(k, hit); return hit; }
     if (BG.async) {
       if (!spritePending[zi].has(k)) {
-        var job = { pri: 1, zi: zi, msg: { kind: 'sprite', art: ZOOMS[zi].art, v: variant, anim: anim, i: idx, facing: facing, armed: !!armed } };
+        var job = { pri: 1, zi: zi, msg: { kind: 'sprite', art: ZOOMS[zi].art, v: variant, anim: anim, i: idx, facing: facing, armed: wk } };
         job.done = function (r) { spritePending[zi].delete(k); if (BG.gen !== job.gen) return; var cv2 = document.createElement('canvas'); cv2.width = r.w; cv2.height = r.h; cv2.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.buf), r.w, r.h), 0, 0); spriteInsert(zi, k, cv2); };
         job.gen = BG.gen; spritePending[zi].set(k, job); bgRequest(job);
       }
       spriteFallbacks++;
       var pre = variant + '|' + anim + '|', alt = null;
-      m.forEach(function (c, kk) { if (!alt && kk.indexOf(pre) === 0 && kk.slice(-4) === '|' + facing + '|' + (armed ? 1 : 0)) alt = c; });
+      m.forEach(function (c, kk) { if (!alt && kk.indexOf(pre) === 0 && kk.slice(-(('|' + facing + '|' + wk).length)) === '|' + facing + '|' + wk) alt = c; });
       if (!alt) m.forEach(function (c, kk) { if (!alt && kk.indexOf(variant + '|') === 0) alt = c; });
       return alt;
     }
     var SP = ART[zi].SP, im = SP.frame(variant, anim, idx, facing, armed), cv = document.createElement('canvas');
     cv.width = im.w; cv.height = im.h; cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(im.d.buffer.slice(0)), im.w, im.h), 0, 0);
-    delete SP._cache[variant + '|' + anim + '|' + idx + '|' + facing + '|' + (armed ? 1 : 0)];
+    delete SP._cache[variant + '|' + anim + '|' + idx + '|' + facing + '|' + wk];
     spriteInsert(zi, k, cv);
     return cv;
   }
   function freeSprites(keep) { for (var zi = 0; zi < 3; zi++) if (zi !== keep) { spriteCache[zi].forEach(function (c) { c.width = 0; }); spriteCache[zi].clear(); spriteBytes[zi] = 0; spritePending[zi].forEach(function (j) { j.dead = true; }); spritePending[zi].clear(); } }
   function spriteBytesAll() { return spriteBytes[0] + spriteBytes[1] + spriteBytes[2]; }
 
+  function weaponOf(p) { return p.weapons && p.weapons.length ? p.weapons[0] : null; }
+
   function drawPeople(ctx, base, zi, toScreen, view, tMs) {
     spriteFallbacks = 0;
-    var out = { people: 0, zombies: 0, freak: 0 }, z = ZOOMS[zi];
+    var out = { people: 0, zombies: 0, freak: 0, weapons: [] }, z = ZOOMS[zi];
     var zx = {}; if (base.wave) base.zombies.forEach(function (q) { if (q.alive) (zx[q.f] = zx[q.f] || []).push(q.x); });
     base.people.forEach(function (p, idx) {
       if (!p.alive) return;
       var st = LF.personState(base, p, tMs), pt = toScreen(st.x, SKY + st.f * FH + IH);
-      if (zi === 0) { if (pt[0] < -4 || pt[0] > view.w || pt[1] < -8 || pt[1] > view.h + 8) return; ctx.fillStyle = p.armed ? '#d8c890' : '#e8e0d0'; ctx.fillRect(pt[0] - 2, pt[1] - 8, 4, 7); out.people++; return; }
+      var wpn = weaponOf(p);
+      if (zi === 0) { if (pt[0] < -4 || pt[0] > view.w || pt[1] < -8 || pt[1] > view.h + 8) return; ctx.fillStyle = p.armed ? '#d8c890' : '#e8e0d0'; ctx.fillRect(pt[0] - 2, pt[1] - 8, 4, 7);
+        if (wpn) { ctx.fillStyle = '#3a3d42'; if (wpn === 'rifle') ctx.fillRect(pt[0] + 2, pt[1] - 10, 1, 7); else ctx.fillRect(pt[0] + 2, pt[1] - 5, 2, 1); }
+        out.people++; out.weapons.push([p.id, wpn || 0]); return; }
       var SP = ART[zi].SP, anim = st.anim, ms = st.ms, facing = st.facing, zc = Infinity;
       (zx[st.f] || []).forEach(function (qx) { zc = Math.min(zc, Math.abs(qx - p.x)); });
       if (LF.scared(st, { zombieCells: zc })) { anim = 'freak'; ms = tMs + p.id * 53; out.freak++; }
       var px = pt[0] - SP.CENTER_X, py = pt[1] - 10 * z.s - SP.FOOT_Y;
       if (px > view.w || py > view.h || px + SP.FRAME_W < 0 || py + SP.FRAME_H < 0) return;
-      var spc = spriteCanvas(zi, idx % SP.VARIANTS.length, anim, SP.frameIndex(anim, ms, st.dist), facing, p.armed); if (spc) ctx.drawImage(spc, px, py); out.people++;
+      var spc = spriteCanvas(zi, idx % SP.VARIANTS.length, anim, SP.frameIndex(anim, ms, st.dist), facing, wpn); if (spc) ctx.drawImage(spc, px, py); out.people++; out.weapons.push([p.id, wpn || 0]);
     });
     base.zombies.forEach(function (q) {
       if (!q.alive) return;
@@ -441,7 +446,7 @@
     });
     out.spriteFallbacks = spriteFallbacks; return out;
   }
-  window.DWLook = { ZCache: ZCache, setAsync: setAsync, get async() { return BG.async; }, BG: BG, get spritesPending() { return spritePending[0].size + spritePending[1].size + spritePending[2].size; }, ZOOMS: ZOOMS, LIGHT: LIGHT, PAL: PAL, bakeChunk: bakeChunk, chunkSig: chunkSig, drawPeople: drawPeople, freeSprites: freeSprites, spriteBytes: spriteBytes, spriteBytesAll: spriteBytesAll,
+  window.DWLook = { ZCache: ZCache, setAsync: setAsync, get async() { return BG.async; }, BG: BG, get spritesPending() { return spritePending[0].size + spritePending[1].size + spritePending[2].size; }, ZOOMS: ZOOMS, LIGHT: LIGHT, PAL: PAL, bakeChunk: bakeChunk, chunkSig: chunkSig, weaponOf: weaponOf, drawPeople: drawPeople, freeSprites: freeSprites, spriteBytes: spriteBytes, spriteBytesAll: spriteBytesAll,
     BROKEN_PROBE: { x: 19, y: 19 }, skyColor: PAL.sky, _drawRoom: drawRoom, _drawProp: drawProp };
 })();
 
