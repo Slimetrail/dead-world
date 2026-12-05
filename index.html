@@ -135,6 +135,30 @@
     #roomPicker, #teamPanel, #cellOffer { max-height: 56vh; padding: 6px 10px; }
     #roomPicker button, #teamPanel button, #cellOffer button { min-height: 48px; font: 600 17px system-ui, sans-serif; margin: 6px 6px 0 0; }
   }
+  #roomPanel, #roomPicker, #teamPanel, #cellOffer, #loadoutPanel { top: calc(var(--top-b, 56px) + 4px) !important; bottom: auto !important; background: rgba(12, 14, 18, .45) !important; border-color: rgba(255, 255, 255, .45) !important; }
+  #roomPicker, #teamPanel, #cellOffer { max-height: calc(100vh - var(--top-b, 56px) - 12px); }
+  #roomPanel.open.placed, #roomPanel.placed { max-height: var(--rp-h, var(--panel-max, 38vh)) !important; }
+  #roomPanel #rpBody { overflow: auto; min-height: 0; }
+  #roomPanel.placed { margin-top: 0 !important; }
+  #roomPanel.open.placed.picking { max-height: calc(100vh - var(--top-b, 56px) - 12px) !important; }
+  #roomPanel, #roomPicker, #teamPanel, #cellOffer, #loadoutPanel { text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000; }
+  .pickRow { flex: 1 0 100%; border: 1px dashed rgba(255, 255, 255, .6); padding: 4px 6px; } .pickRow b { display: block; font-size: 17px; }
+  #roomPanel #rpBody { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
+  #rpJob, #rpWorkers { order: 6; } #rpAdd { order: -1; margin-top: 0 !important; } #rpPower { order: 1; flex: 1 0 100%; } #rpMsg { order: 1; flex: 1 0 100%; } #roomPanel #rpSchedule { order: 2; flex: 1 0 100%; }
+  #roomPanel.cc #ccActions { order: 3; flex: 1 0 100%; } #rpBuildRoom, #rpStairs { order: 5; } #rpActions { order: 5; } #rpReadouts { order: 4; flex: 1 0 100%; }
+  @media (max-height: 520px) { #roomPanel .shiftRow { padding: 2px 4px; flex-basis: 170px; } #roomPanel .shiftRow b { font-size: 15px; } #roomPanel .shiftRow span { font-size: 14px; } #roomPanel .shiftRow button { margin: 0 0 0 4px !important; padding: 0 8px !important; } #roomPanel #rpHead b { font-size: 17px; } }
+  body button { background: transparent !important; color: #fff !important; border: 1px solid rgba(255, 255, 255, .7) !important; min-height: 48px !important; min-width: 48px !important; font-weight: 700 !important;
+    text-shadow: -2px -2px 0 #000, 0 -2px 0 #000, 2px -2px 0 #000, 2px 0 0 #000, 2px 2px 0 #000, 0 2px 0 #000, -2px 2px 0 #000, -2px 0 0 #000, -1px -1px 0 #000, 1px 1px 0 #000 !important; }
+  body button.on { background: rgba(255, 255, 255, .22) !important; border: 2px solid #fff !important; color: #fff !important; }
+  body button:disabled { opacity: .6; color: #fff !important; }
+  #menuBtn { border-width: 0 0 0 1px !important; }
+  #loadoutPanel { position: fixed; left: calc(8px + var(--sal, 0px)); right: calc(8px + var(--sar, 0px)); bottom: calc(8px + var(--sab, 0px)) !important; z-index: 9; display: none; color: #fff; border: 2px solid; border-radius: 8px; padding: 6px 10px; font: 16px/1.3 system-ui, sans-serif; box-sizing: border-box; background: rgba(12, 14, 18, .82) !important; }
+  #loadoutPanel.open { display: flex; flex-direction: column; }
+  #loHead { display: flex; align-items: center; gap: 12px; } #loTitle { font-size: 20px; letter-spacing: .06em; } #loStock { flex: 1 1 auto; font-size: 15px; } #loHead button { margin: 0; padding: 0 16px; }
+  #loBody { flex: 1 1 auto; min-height: 0; display: flex; gap: 10px; margin-top: 6px; }
+  #loList { flex: 1 1 32%; overflow: auto; display: flex; flex-direction: column; gap: 6px; } #loList button { text-align: left; padding: 0 10px; font-size: 15px; }
+  #loView { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: center; overflow: hidden; } #loImg { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  #loSlots { flex: 1 1 30%; overflow: auto; display: flex; flex-direction: column; gap: 6px; } #loSlots b { font-size: 16px; } #loSlots button { padding: 0 10px; font-size: 16px; } #loMsg { color: #ffd27a; min-height: 20px; }
 </style>
 </head>
 <body>
@@ -164,6 +188,7 @@
 <div id="roomPicker"></div>
 <div id="cellOffer"></div>
 <div id="teamPanel"></div>
+<div id="loadoutPanel"></div>
 <div id="waveSign"></div>
 <div id="tutorial"><div id="tutRing"></div><div id="tutBox"><span id="tutLine"></span><button id="tutGot"></button><button id="tutSkip"></button></div></div>
 <div id="mainMenu" class="scr"><div class="col"><h1 id="mmTitle"></h1><button id="mmContinue" hidden></button><button id="mmNew"></button><button id="mmSettings"></button><button id="mmCredits"></button><button id="mmUpdate"></button><button id="mmUpdateNow" hidden></button><div id="mmMsg"></div><div id="mmVersion"></div></div></div>

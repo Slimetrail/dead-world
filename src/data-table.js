@@ -372,6 +372,15 @@
   function peek(key) { var e = T[key]; if (!e) throw new Error('unknown data-table key ' + key); return e; }
   function v(key) { var e = peek(key); if (!e.active) throw new Error('INERT data-table row read as active: ' + key + ' (' + e.status + ')'); return e.v; }
 
+  var V11 = 'PROPOSED by Game Builder 2026-12-04 (v0.11.0), tunable, changeable by the designer';
+  add('clear.otherFree', true, 'PROPOSED', 'the designer rule (corrected): the 2 starter rooms are cleaned for +25 each (cleanup.yieldPerRoom, LOCKED DD L277, no cost); every OTHER new empty spot also shows debris and is cleared free and at once (no ruling on file for them)', 9, { row: 'clear.otherFree', label: V11, newRow: true });
+  add('unlock.roomTiers', {
+    dormitory: { tier: 2, pop: 'pop.dormResearch' }, 'rec room': { tier: 2, pop: 'pop.tier2' }, quartermaster: { tier: 2, pop: 'pop.tier2' }, training: { tier: 2, pop: 'pop.tier2' },
+    prison: { tier: 2, pop: 'pop.tier2', research: 'prison' }, fabrication: { tier: 2, pop: 'pop.tier2', mission: true }, biochemistry: { tier: 2, noPop: true, mission: true, research: 'biochemistry' },
+    cafeteria: { tier: 3, pop: 'pop.tier3' }, livestock: { tier: 3, pop: 'pop.tier3', built: 'cafeteria' }, torture: { tier: 3, pop: 'pop.tier3', research: 'torture' }
+  }, 'PROPOSED', 'dependency-tree.md tiers 1-3; rule headcounts (pop.tier2 75, pop.tier3 125); rule dormitory at 25 (pop.dormResearch); closest-ruling picks: training/quartermaster/rec room = tier-2 headcount, prison = tier 2 + its research, torture = tier 3 + its research, biochemistry = mission + research (no headcount), livestock = tier 3 + a cafeteria; every type not listed is tier 1 (open at start)', 8, { row: 'unlock.roomTiers', label: V11, newRow: true });
+  add('loadout.stock', { rifle: 4, handgun: 2, melee: 2 }, 'PROPOSED', 'the designer rule ("2 hand guns two melee, and 4 rifles"); CONFLICT: LOCKED kit.counts (DD L592) says guns 2, rifles 4, batons 4 (kept unchanged, the loadout screen uses this row)', 11, { row: 'loadout.stock', label: V11, newRow: true });
+  add('loadout.slots2', { rifle: ['rifle'], sidearm: ['handgun', 'melee'] }, 'PROPOSED', 'the designer rule ("a hand gun and rifle or a melee and rifle"): one rifle slot + one sidearm slot (handgun or melee)', 11, { row: 'loadout.slots2', label: V11, newRow: true });
   function proposed(key) { var e = peek(key); if (e.status !== 'PROPOSED') throw new Error('not a PROPOSED row: ' + key + ' (' + e.status + ')'); return e.v; }
   function keys() { return Object.keys(T); }
   return { table: T, peek: peek, v: v, proposed: proposed, keys: keys, ACTIVE_STATUS: ACTIVE_STATUS };

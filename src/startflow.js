@@ -74,8 +74,8 @@
     if (!tut) return null;
     var id = STEPS[tut.i], A = window.DWApp, el;
     function elRect(e) { var r = e && e.getBoundingClientRect(); return r && r.width ? { left: r.left, top: r.top, width: r.width, height: r.height } : null; }
-    if (id === 'room') return A.roomRect(0);
-    if (id === 'assign') return A.roomPanelRoom ? elRect($('rpAdd')) : A.roomRect(0);
+    if (id === 'room') return A.roomRect(1);
+    if (id === 'assign') return A.roomPanelRoom ? elRect($('rpAdd')) : A.roomRect(1);
     function menuOr(bid) { return A.gameMenuOpen ? elRect($(bid)) : elRect($('menuBtn')); }
     if (id === 'dig') return A.mode !== 'dig' ? menuOr('bDig') : tut.cells.dig && A.screenRect(tut.cells.dig.f, tut.cells.dig.x, 1);
     if (id === 'build') return A.mode !== 'room' ? menuOr('bRoom') : tut.cells.build && A.screenRect(tut.cells.build.f, tut.cells.build.x, 2);

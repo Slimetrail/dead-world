@@ -93,7 +93,7 @@
     if (c.digging) return f > 0 ? { kind: 'dig', x0: x, w: 1 } : null;
     if (c.t === 'room') { var r = roomAt(base, f, x); if (!r) return null; var K = A.kinds[r.type]; if (K && K.cells === r.w) return { kind: r.type, x0: r.x, w: r.w, room: r }; return null; }
     if (c.t === 'stairs') return { kind: 'stairs', x0: x, w: 1 };
-    if (c.t === 'open' && f > 0) return { kind: 'hall', x0: x, w: 1 };
+    if (c.t === 'open' && f > 0) return { kind: !c.cleared && A.kinds.debris ? 'debris' : 'hall', x0: x, w: 1 };   // 0.11.0: open space not yet cleared is debris
     return null;
   }
   me.covers = function (base, f, x) { var k = kindFor(base, f, x); return k ? k.kind : null; };

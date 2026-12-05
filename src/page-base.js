@@ -14,8 +14,10 @@
     this.game = opts.game || new A.Game(opts.seed == null ? 1 : opts.seed); this.world = this.game.world; this.seed = this.game.seed;
     this.grid = opts.grid || new G.Grid({ rooms: this.world.rooms.map(function (r) { return { id: r.id, type: r.type }; }) });
     this.settings = settings(); this.tick = opts.tick || 0; this.menuOpen = false; this.realAccMs = 0; this.log = [];
+    this.loadout = opts.loadout || {};
     this.wave = null; this.zombies = []; this.waveCount = 0; this.stairsX = this.grid.stairsX; this._worldEv = this.world.events.length; this._gridEv = this.grid.events.length;
     if (D.v('page.waves') !== 'none') throw new Error('page.waves: only none is built (M2-Q2 A)');
+    if (!opts.game) this.assignStarters();
     this._refresh();
     if (!opts.game) this._event('start', { rooms: this.world.rooms.length, people: this.world.people.length });
   }
@@ -68,7 +70,7 @@
   };
 
   Base.prototype._refresh = function () {
-    var self = this, w = this.world, sh = Clock.at(w.hour).shift;
+    var self = this, w = this.world, sh = Clock.at(w.hour).shift; this._syncStarters();
     this.rooms = this.grid.rooms.map(function (g) {
       var r = g.id === null ? null : w.room(g.id), spec = r ? w.people.filter(function (p) { return p.alive && p.work && p.work.room === r.id; }).map(function (p) { return p.id; }) : [];
       return { id: g.id === null ? 'entrance' : g.id, type: g.type, f: g.f, x: g.x, w: g.w, tier: r ? r.tier : 1, upgraded: !!(r && r.tier > 1), broken: false, manualOff: !!(r && r.manualOff), specialists: spec, world: !!r };
@@ -111,6 +113,83 @@
     var res = this.game.act('build', { type: type, floor: f }); if (!res || !res.ok) { this.lastWhy = res && res.why; return null; }
     var j = this.grid.reserveRoom(type, f, x, null); res.build.gridJob = j.id; this._pullGridEvents(); this._refresh(); this.lastWhy = null; return j;
   };
+
+  Base.prototype.needsClear = function (f, x) { var c = this.grid.cell(f, x); return f > 0 && c.t === 'open' && !c.cleared; };
+  Base.prototype.footprintClear = function (f, x, w) { for (var i = 0; i < w; i++) if (this.needsClear(f, x + i)) return false; return true; };
+  Base.prototype.cleanupDays = function () { return Math.round(RM.cleanupHours() / Clock.hoursPerDay()); };
+  Base.prototype.starterAt = function (f, x) { var c = this.grid.cell(f, x); return c.starter == null ? null : c.starter; };
+  Base.prototype.starterState = function (i) { var c = this.world.cleanups[i]; return c ? c.state : null; };
+  Base.prototype.starterHoursLeft = function (i) { var c = this.world.cleanups[i]; return c && c.state === 'working' ? Math.max(0, c.doneAt - this.world.hour) : 0; };
+  Base.prototype.starterDaysLeft = function (i) { return Math.ceil(this.starterHoursLeft(i) / Clock.hoursPerDay()); };
+  Base.prototype.canClear = function (f, x) {
+    if (!this.needsClear(f, x)) return { ok: false, why: 'nothing to clear here' };
+    var i = this.starterAt(f, x);
+    if (i == null) return { ok: true, kind: 'free', gain: 0 };
+    var st = this.starterState(i);
+    if (st === 'working') return { ok: false, kind: 'starter', starter: i, why: 'Being cleaned: ' + this.starterDaysLeft(i) + ' days left', hoursLeft: this.starterHoursLeft(i) };
+    return { ok: st === 'idle', kind: 'starter', starter: i, gain: D.v('cleanup.yieldPerRoom') };
+  };
+  Base.prototype.clearCell = function (f, x) {
+    var c = this.canClear(f, x); if (!c.ok) { this.lastWhy = c.why || null; return c; }
+    if (c.kind === 'starter') { var r = this.game.act('cleanup', { i: c.starter }); if (!r || !r.ok) { this.lastWhy = r && r.why; return { ok: false, why: r && r.why }; } this._event('cleanup-start', { starter: c.starter }); }
+    else { this.grid.cells[G.key(f, x)].cleared = true; this._event('cleared', { f: f, x: x }); }
+    this.lastWhy = null; this._refresh(); return c;
+  };
+
+  Base.prototype._syncStarters = function () {
+    var self = this, g = this.grid;
+    Object.keys(g.cells).forEach(function (k) { var c = g.cells[k]; if (c.starter != null && !c.cleared && self.starterState(c.starter) === 'done') c.cleared = true; });
+  };
+
+  Base.prototype.assignStarters = function () {
+    var self = this, n = D.v('cleanup.starterRooms'), w = G.widthFor('other'), sx = this.grid.stairsX, placed = 0, taken = {};
+    Object.keys(this.grid.cells).forEach(function (k) { var c = self.grid.cells[k]; if (c.starter != null) taken[c.starter] = true; });
+    for (var i = 0; i < n; i++) {
+      if (taken[i] || this.starterState(i) === 'done') continue;
+      var done = false;
+      for (var f = 1; f <= D.v('grid.startFloorsBelow') && !done; f++) for (var d = 1; d <= D.v('grid.startDugHalfWidth') * w && !done; d++) [sx + d, sx - d - w + 1].forEach(function (x) {
+        if (done) return; for (var j = 0; j < w; j++) { var c = self.grid.cell(f, x + j); if (c.t !== 'open' || c.starter != null || self.grid._busy(f, x + j)) return; }
+        for (j = 0; j < w; j++) { var cc = self.grid.cells[G.key(f, x + j)]; cc.starter = i; cc.cleared = false; } done = true; placed++;
+      });
+    }
+    this._syncStarters(); return placed;
+  };
+  Base.prototype.clearAllDebris = function () { var g = this.grid; Object.keys(g.cells).forEach(function (k) { if (g.cells[k].t === 'open') g.cells[k].cleared = true; }); };
+
+  Base.prototype.population = function () { return this.world.people.filter(function (p) { return p.alive; }).length; };
+  Base.prototype.missionsWon = function () { return (this.world.missions || []).filter(function (m) { return m.resolved && m.result && m.result.success; }).length; };
+  Base.prototype.typeUnlocked = function (type) {
+    var map = D.proposed('unlock.roomTiers'), n = map[type], w = this.world; if (!n) return { ok: true, tier: 1 };
+    var need = n.noPop ? 0 : D.v(n.pop);
+    if (this.population() < need) return { ok: false, tier: n.tier, why: 'needs ' + need + ' people' };
+    if (n.mission && this.missionsWon() < 1) return { ok: false, tier: n.tier, why: 'needs a completed mission' };
+    if (n.research && !w.research.done[n.research]) return { ok: false, tier: n.tier, why: 'needs research' };
+    if (n.built && !w.rooms.some(function (r) { return r.type === n.built; })) return { ok: false, tier: n.tier, why: 'needs a ' + n.built };
+    return { ok: true, tier: n.tier };
+  };
+  Base.prototype.openTypes = function (types) { var self = this; return types.filter(function (t) { return self.typeUnlocked(t).ok; }); };
+
+  Base.prototype.soldiers = function () { return this.world.people.filter(function (p) { return p.alive && !p.mission; }).map(function (p) { return p.id; }); };
+  Base.prototype._who = function (id) { return this.world.people.filter(function (p) { return p.id === id; })[0] || null; };
+  Base.prototype.kitOf = function (pid) { var k = this.loadout[pid]; return { rifle: !!(k && k.rifle), sidearm: (k && k.sidearm) || null }; };
+  Base.prototype.stockUsed = function (item) {
+    var self = this, n = 0;
+    Object.keys(this.loadout).forEach(function (id) { var k = self.loadout[id]; var q = self._who(+id); if (!q || !q.alive) return; if (item === 'rifle' ? k.rifle : k.sidearm === item) n++; });
+    return n;
+  };
+  Base.prototype.stockFree = function (item) { return D.proposed('loadout.stock')[item] - this.stockUsed(item); };
+  Base.prototype.equipKit = function (pid, slot, item) {
+    var slots = D.proposed('loadout.slots2'), p = this._who(pid);
+    if (!p || !p.alive) return { ok: false, why: 'no such soldier' };
+    if (!slots[slot]) return { ok: false, why: 'no slot ' + slot };
+    var k = this.kitOf(pid);
+    if (item === null) { if (slot === 'rifle') k.rifle = false; else k.sidearm = null; this.loadout[pid] = k; return { ok: true }; }
+    if (slots[slot].indexOf(item) < 0) return { ok: false, why: 'a ' + item + ' does not go in the ' + slot + ' slot' };
+    var has = slot === 'rifle' ? k.rifle : k.sidearm === item; if (has) return { ok: true };
+    if (this.stockFree(item) < 1) return { ok: false, why: 'none left in the armory: all ' + D.proposed('loadout.stock')[item] + ' ' + item + 's are carried' };
+    if (slot === 'rifle') k.rifle = true; else k.sidearm = item;
+    this.loadout[pid] = k; return { ok: true };
+  };
   Base.prototype.placeStairs = function (f, x) { var j = this.grid.placeStairs(f, x); this._pullGridEvents(); return j; };
 
   Base.prototype.staffRoom = function (room, n) {
@@ -120,6 +199,12 @@
     if (free.length < n) { this._refresh(); throw new Error('not enough free people to staff ' + room.type + ': need ' + n + ', free ' + free.length); }
     for (var i = 0; i < n; i++) this.game.act('assign', { pid: free[i].id, rid: room.id, shifts: [i % Clock.shiftsPerDay()] });
     this._refresh();
+  };
+
+  Base.prototype.migrateBarracks = function () {
+    var self = this, w = this.world, out = [];
+    w.people.forEach(function (p) { var r = p.work && p.work.room != null ? w.room(p.work.room) : null; if (r && r.type === 'barracks') { self.game.act('unassign', { pid: p.id }); out.push(p.id); } });
+    if (out.length) this._event('barracks-unassigned', { people: out }); this._refresh(); return out;
   };
   Base.prototype.assign = function (pid, rid, shifts) { this.game.act('assign', { pid: pid, rid: rid, shifts: shifts }); this._refresh(); return true; };
   Base.prototype.unassign = function (pid) { this.game.act('unassign', { pid: pid }); this._refresh(); return true; };
@@ -135,11 +220,13 @@
   };
   Base.prototype.snapshot = function () { return { tick: this.tick, world: this.world.snapshot(), cells: this.grid.cellList(), jobs: this.grid.jobs.map(function (j) { return [j.id, j.kind, j.f, j.x, j.start]; }) }; };
 
-  Base.prototype.saveText = function () { var o = JSON.parse(this.game.save()); o.page = { tick: this.tick, grid: this.grid.toState() }; return JSON.stringify(o); };
+  Base.prototype.saveText = function () { var o = JSON.parse(this.game.save()); o.page = { tick: this.tick, v11: 1, grid: this.grid.toState(), loadout: JSON.parse(JSON.stringify(this.loadout)) }; return JSON.stringify(o); };
   Base.load = function (text) {
     var o = JSON.parse(text), g = A.Game.load(text);
     if (!o.page || !o.page.grid || typeof o.page.tick !== 'number') throw new Error('save refused: no base grid in the save');
-    return new Base({ game: g, grid: G.Grid.fromState(o.page.grid), tick: o.page.tick });
+    var b = new Base({ game: g, grid: G.Grid.fromState(o.page.grid), tick: o.page.tick, loadout: o.page.loadout || {} });
+    if (!o.page.v11) { b.clearAllDebris(); b.assignStarters(); b._event('migrated-0.11', {}); }
+    b.migrateBarracks(); return b;
   };
   return { Base: Base, SAVE_KEY: A.SAVE_KEY, OLD_SAVE_KEY: D.v('page.oldSaveKey'), settings: settings };
 });

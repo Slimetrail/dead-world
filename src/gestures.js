@@ -1,6 +1,7 @@
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.DWGestures = factory(); })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  var RULES = { tapSlopPx: 8, tapMaxMs: 350, longPressMs: 500, pinchInRatio: 0.8, pinchOutRatio: 1.25 };
+  var RULES = { tapSlopPx: 16, tapMaxMs: 499, longPressMs: 500,
+    pinchInRatio: 0.8, pinchOutRatio: 1.25 };
   function dist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
 
   function Recognizer(h) {

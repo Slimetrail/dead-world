@@ -39,7 +39,7 @@
 
   function kindAt(base, f, x) { if (f < 0) return 'air'; var c = base.cell(f, x); if (c.digging) return 'dig'; return f === 0 && c.t === 'open' ? 'outside' : c.t; }
   function roomOf(base, f, x) { var c = base.cell(f, x); if (!c.room) return null; for (var i = 0; i < base.rooms.length; i++) if (base.rooms[i].id === c.room) return base.rooms[i]; return null; }
-  function sigCell(base, f, x) { var c = base.cell(f, x), r = c.room ? roomOf(base, f, x) : null; return c.t[0] + (c.digging ? 'd' : '') + (r ? r.id + (r.broken ? 'B' : '') : ''); }
+  function sigCell(base, f, x) { var c = base.cell(f, x), r = c.room ? roomOf(base, f, x) : null; return c.t[0] + (c.digging ? 'd' : '') + (c.cleared ? 'c' : '') + (r ? r.id + (r.broken ? 'B' : '') : ''); }
 
   function chunkSig(base, zi, row, col) {
     var z = ZOOMS[zi], s = zi + '|';

@@ -18,7 +18,7 @@
     faith: 'Be the salt and the light, Matthew 5:13-16' },
   room: { workers: 'Workers', addWorker: 'Add worker', noFree: 'No free survivors.', close: 'Close', building: 'Being built' },
 
-  picker: { title: 'What will this room be?', cancel: 'Cancel' },
+  picker: { title: 'What will this room be?', cancel: 'Cancel', none: 'Nothing new yet. More rooms open as the base grows.' },
   command: { explore: 'Explore', mission: 'Mission', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
   team: { pick: 'Who goes? Pick 1 to 4.', person: 'Survivor {n}', next: 'Loadout', back: 'Back', send: 'Send', rifle: 'Rifle', noWeapon: 'No weapon' },
 
@@ -27,7 +27,9 @@
   panel: { workersNow: 'On this shift: {n}', shift: 'Shift {n}', shiftNow: 'now', nobody: 'nobody', power: 'Power draw: {n}', noPower: 'No power', made: 'Power made now: {n}', staffedNoPower: 'Staffed, no power', grime: 'Grime: {s}', grimeStates: { clean: 'clean', worn: 'worn', filthy: 'filthy' },
     foodDays: 'Food left: {n} days', tired: 'tired {n}', passedOut: 'passed out', add: 'Add', remove: 'Remove', upgrade: 'Upgrade', upgradeBusy: 'Being built', destroy: 'Destroy', destroySure: 'Destroy: tap again (nothing comes back)', shutOff: 'Shut off', turnOn: 'Turn on', refused: 'Not now.' },
   power: { line: 'Power: {made} made / {used} used ({net})' },
-  offer: { title: 'This spot', dig: 'Dig', room: 'Room', stairs: 'Stairs' },
+  offer: { title: 'This spot', dig: 'Dig', room: 'Room', stairs: 'Stairs', clearFree: 'Clear debris (free)', cleanStarter: 'Clean up: +{gain} materials ({days} days)', cleaning: 'Being cleaned: {days} days left', needClear: 'Clear the debris first' },
+  pickWorker: { title: 'Who works shift {n}?', none: 'Nobody is free', cancel: 'Cancel' },
+  loadout: { title: 'MISSION LOADOUT', soldiers: 'Soldiers', rifleSlot: 'Rifle', sidearmSlot: 'Sidearm (handgun or melee)', rifle: 'Rifle', handgun: 'Handgun', melee: 'Melee', empty: 'Empty', take: 'Take off', stock: 'Armory: {rifle} rifles, {handgun} handguns, {melee} melee free', none: 'none left', close: 'Close' },
   roomJobs: {
     'command center': 'Runs the base.',
     'medical': 'Heals hurt survivors.',
