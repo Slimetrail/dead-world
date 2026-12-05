@@ -1,5 +1,5 @@
 'use strict';
-var VERSION = '0.10.0';
+var VERSION = '0.10.1';
 var CACHE = 'dead-world-' + VERSION;
 var FILES = [
   './', 'index.html', 'manifest.webmanifest',

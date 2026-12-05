@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Dead World</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b0d12">
 <link rel="icon" href="icons/icon-192.png">
@@ -95,6 +95,46 @@
   #tutRing.open { display: block; }
   #waveSign { position: fixed; left: 50%; top: 45%; margin-left: -110px; width: 220px; display: none; z-index: 9; text-align: center; font: 800 22px/1.2 system-ui, sans-serif; color: #fff; background: #8e1b1b; border: 3px solid #ff6b6b; border-radius: 8px; padding: 10px 0; pointer-events: none; }
   #waveSign.open { display: block; } #menu table { border-collapse: collapse; } #menu td { border: 1px solid #555; padding: 2px 6px; vertical-align: top; }
+  :root { --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); }
+  #top { box-sizing: border-box; padding: var(--sat) var(--sar) 0 var(--sal); background: #151515; }
+  #gameMenu { right: var(--sar); width: min(340px, calc(100vw - var(--sar) - var(--sal))); padding-bottom: calc(8px + var(--sab)); }
+  #gmClose { position: sticky; bottom: 0; }
+  #menu { padding: 16px calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal)); }
+  .scr { overflow-y: auto; overscroll-behavior: contain; }
+  .scr .col { box-sizing: border-box; padding-left: max(24px, var(--sal)); padding-right: max(24px, var(--sar)); }
+  #cpFaith { left: calc(12px + var(--sal)); } #crFaith { left: calc(12px + var(--sal)); }
+  #creditsPanel .col { top: 0; bottom: calc(104px + var(--sab)); padding-top: calc(12px + var(--sat)); overflow: hidden; }
+  #creditsPanel .col ul { flex: 1 1 auto; min-height: 0; overflow-y: auto; width: 100%; box-sizing: border-box; }
+  #creditsPanel .col h2, #creditsPanel .col button { flex: 0 0 auto; }
+  #roomPanel, #roomPicker, #teamPanel, #cellOffer { left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); bottom: calc(8px + var(--sab)); }
+  #roomPanel.open { display: flex; flex-direction: column; overflow: hidden; }
+  #roomPanel.placed { overflow: hidden; max-height: calc(100vh - 14px - var(--rp-top, 0px) - var(--sab)); }
+  #rpHead { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #roomPanel #rpHead button { margin: 0; flex: 0 0 auto; min-width: 96px; }
+  #rpBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  #roomPanel button, #roomPicker button, #teamPanel button, #cellOffer button, #hud button, #gmClose, #tutBox button, #tutSkip, #menuBtn { min-width: 48px; min-height: 48px; }
+  #turnPhone { z-index: 4; left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); bottom: calc(8px + var(--sab)); }
+  #tutBox { left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); }
+  @media (max-height: 520px) {
+    .scr .col { top: calc(6px + var(--sat)); gap: 8px; }
+    .scr h1 { font-size: 26px; margin: 0 0 2px; grid-column: 1 / -1; }
+    .scr h2 { margin: 0; font-size: 22px; grid-column: 1 / -1; }
+    #mainMenu .col, #settingsPanel .col { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); justify-content: center; justify-items: stretch; gap: 8px 14px; }
+    #mainMenu .col > button, #settingsPanel .col > button { width: 100%; min-height: 48px; font-size: 18px; }
+    #mmMsg, #mmVersion { grid-column: 1 / -1; justify-self: center; } #mmMsg { min-height: 22px; max-width: 520px; }
+    #creditsPanel .col { bottom: calc(60px + var(--sab)); padding-top: calc(6px + var(--sat)); }
+    #creditsPanel .col button { min-height: 48px; }
+    #crFaith { max-width: none; font-size: 12px; padding: 4px 8px; bottom: calc(8px + var(--sab)); }
+    #creditsPage .col { top: calc(6px + var(--sat)); }
+    #roomPanel { padding: 4px 10px 6px; font-size: 15px; }
+    #roomPanel.open.placed { max-height: var(--rp-h, 38vh); }
+    #roomPanel b { font-size: 18px; }
+    #roomPanel button { min-height: 48px; font: 600 16px system-ui, sans-serif; padding: 0 12px; margin: 6px 6px 0 0; }
+    #roomPanel #rpHead button { margin: 0; }
+    #rpReadouts .ro { font-size: 14px; }
+    #roomPicker, #teamPanel, #cellOffer { max-height: 56vh; padding: 6px 10px; }
+    #roomPicker button, #teamPanel button, #cellOffer button { min-height: 48px; font: 600 17px system-ui, sans-serif; margin: 6px 6px 0 0; }
+  }
 </style>
 </head>
 <body>
@@ -120,7 +160,7 @@
 <canvas id="view"></canvas>
 <div id="turnPhone"></div>
 <div id="bottomBar"></div>
-<div id="roomPanel"><b id="rpTitle"></b><div id="rpJob"></div><div id="rpWorkers"></div><div id="rpPower"></div><div id="rpReadouts"></div><div id="rpMsg"></div><div id="ccActions"><button id="ccExplore"></button><button id="ccEasy"></button><button id="ccMedium"></button><button id="ccHard"></button></div><button id="rpAdd"></button><button id="rpBuildRoom"></button><button id="rpStairs"></button><button id="rpClose"></button><div id="rpActions"></div><div id="rpSchedule"></div></div>
+<div id="roomPanel"><div id="rpHead"><b id="rpTitle"></b><button id="rpClose"></button></div><div id="rpBody"><div id="rpJob"></div><div id="rpWorkers"></div><div id="rpPower"></div><div id="rpReadouts"></div><div id="rpMsg"></div><div id="ccActions"><button id="ccExplore"></button><button id="ccEasy"></button><button id="ccMedium"></button><button id="ccHard"></button></div><button id="rpAdd"></button><button id="rpBuildRoom"></button><button id="rpStairs"></button><div id="rpActions"></div><div id="rpSchedule"></div></div></div>
 <div id="roomPicker"></div>
 <div id="cellOffer"></div>
 <div id="teamPanel"></div>

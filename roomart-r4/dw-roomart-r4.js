@@ -21,17 +21,40 @@
   var store = {}, loading = {}, curZ = -1, frameNo = 0, waitN = 0;
   var lru = { bake: new Map(), rooms: new Map(), people: new Map() }, used = { bake: 0, rooms: 0, people: 0 };
   window.DWRoomArtR4 = me;
-  me.put = function (z, key, obj) { (store[z] = store[z] || {})[key] = obj; };
+  // 0.10.1 (phone test, DOM leak): a bundle script is taken out of the page the moment it has run (or failed), and a bundle that has
+  // already been loaded is kept (its strings, capped at RETAIN_MB (16) over all zooms, oldest first) so a zoom in/out no longer re-injects
+  // and re-parses the same ~24 scripts and the page's node/listener count stays flat. The current zoom's bundles are never evicted.
+  var files = {}, RETAIN_MB = 16, retained = 0, useNo = 0;
+  me.put = function (z, key, obj) {
+    (store[z] = store[z] || {})[key] = obj;
+    var cs = document.currentScript, f = cs && cs.getAttribute('data-f'), F = f && files[f];
+    if (F) { F.keys.push(key); var n = 0; Object.keys(obj).forEach(function (k) { n += String(obj[k]).length; }); F.bytes += n; retained += n; }
+  };
+  function evict() {
+    if (retained <= RETAIN_MB * 1048576) return;
+    Object.keys(files).sort(function (a, b) { return files[a].used - files[b].used; }).forEach(function (f) {
+      var F = files[f]; if (retained <= RETAIN_MB * 1048576 || F.z === ZN[curZ] || !F.done) return;
+      F.keys.forEach(function (k) { if (store[F.z]) delete store[F.z][k]; }); retained -= F.bytes; delete files[f]; delete loading[f]; me.stats.retainEvicts = (me.stats.retainEvicts || 0) + 1;
+    });
+  }
+  me.retainedMB = function () { return +(retained / 1048576).toFixed(2); };
   function need(zi, file, key) {
     var z = ZN[zi];
+    if (files[file]) files[file].used = ++useNo;
     if (store[z] && store[z][key]) return store[z][key];
-    if (!loading[file]) { loading[file] = 1; var s = document.createElement('script'); s.src = file; s.onerror = function () { me.stats.missing++; }; document.head.appendChild(s); }
+    if (!loading[file]) {
+      loading[file] = 1; files[file] = { z: z, keys: [], bytes: 0, used: ++useNo, done: false };
+      var s = document.createElement('script'); s.src = file; s.setAttribute('data-f', file);
+      s.onload = function () { files[file] && (files[file].done = true); s.onload = s.onerror = null; if (s.parentNode) s.parentNode.removeChild(s); evict(); };
+      s.onerror = function () { me.stats.missing++; s.onload = s.onerror = null; if (s.parentNode) s.parentNode.removeChild(s); delete files[file]; }; // a missing file stays marked as asked (no retry loop)
+      document.head.appendChild(s);
+    }
     return null;
   }
   function switchZoom(zi) {
     if (curZ === zi) return; curZ = zi;
     ['bake', 'rooms', 'people'].forEach(function (k) { lru[k].forEach(function (e) { drop(e); }); lru[k].clear(); used[k] = 0; });
-    ZN.forEach(function (z, i) { if (i !== zi) { delete store[z]; Object.keys(loading).forEach(function (f) { if (f.indexOf('/' + z + '/') >= 0) delete loading[f]; }); } }); // other zooms' strings go too
+    evict(); // 0.10.1: other zooms' loaded bundles stay (capped, oldest go first) instead of being forgotten and re-injected on every zoom
   }
   function drop(e) { Object.keys(e.imgs).forEach(function (k) { e.imgs[k].src = ''; }); }
   // decoded images for one bundle (rooms: back/mid/front/fx; people: sheet), LRU by bytes

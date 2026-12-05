@@ -389,8 +389,13 @@
   function placePanel() {
     if (!rpRoom || !elRP.classList.contains('open')) return;
     var xy = worldToScreen(rpRoom.f, rpRoom.x), c = canvas.getBoundingClientRect(), top = Math.max(c.top + (xy[1] + S2(G.floorPx)) / view.dpr, c.top);
+
+    var H = window.innerHeight, short = H <= 520, h = null;
+    if (short) { var bot = safeBottomPx() + 6, avail = H - (top + 6) - bot; h = Math.max(104, Math.min(Math.floor(H * 0.38), avail)); if (h > avail) top = H - bot - h - 6; elRP.style.setProperty('--rp-h', h + 'px'); } else elRP.style.removeProperty('--rp-h');
     elRP.style.top = top + 'px'; elRP.style.setProperty('--rp-top', top + 'px'); elRP.classList.add('placed');
   }
+  var sbProbe = null;
+  function safeBottomPx() { if (!sbProbe) { sbProbe = document.createElement('div'); sbProbe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(sbProbe); } return sbProbe.offsetHeight; }
   function openRoomPanel(r, via) { destroyArmed = false; rpRoom = r; document.getElementById('rpMsg').textContent = ''; fillRoomPanel(); renderPanel(true); elRP.classList.add('open'); placePanel(); emit('roomInfo', { id: r.id, type: r.type, via: via }); }
   function closeRoomPanel() { rpRoom = null; destroyArmed = false; elRP.dataset.pk = ''; elRP.classList.remove('placed'); elRP.style.top = ''; if (elRP) elRP.classList.remove('open', 'cc'); closeTeam(); emit('roomClose'); }
   document.getElementById('rpClose').onclick = function () { closeRoomPanel(); flyBack(); };
@@ -518,10 +523,22 @@
     var f = Math.floor(wy / G.floorPx), cx = Math.floor(wx / G.cellPx);
     return f >= 0 ? { f: f, x: cx } : null;
   }
+
+  var MINCSS = 48;
+  function cellRectCss(f, x) { var r = canvas.getBoundingClientRect(), xy = worldToScreen(f, x), z = zf(); return { l: r.left + xy[0] / view.dpr, t: r.top + xy[1] / view.dpr, w: G.cellPx * z / view.dpr, h: G.floorPx * z / view.dpr }; }
+  function widenedHit(f, x, px, py) { var q = cellRectCss(f, x), ex = Math.max(0, (MINCSS - q.w) / 2), ey = Math.max(0, (MINCSS - q.h) / 2); return px >= q.l - ex && px < q.l + q.w + ex && py >= q.t - ey && py < q.t + q.h + ey; }
+  function cellAtCssWide(x, y, c, wantRoom) {
+    if (!c) return c;
+    if (!wantRoom) { var s = confirmer.sel; if (s && mode && s.mode === mode && (s.f !== c.f || s.x !== c.x) && s.f === c.f && Math.abs(s.x - c.x) === 1 && widenedHit(s.f, s.x, x, y)) return { f: s.f, x: s.x }; return c; }
+    if (roomAt(c.f, c.x)) return c;
+    var best = null; [-1, 1].forEach(function (d) { var rm = roomAt(c.f, c.x + d); if (rm && rm.w === 1 && widenedHit(c.f, c.x + d, x, y)) best = { f: c.f, x: c.x + d }; });
+    return best || c;
+  }
   function tapAtCss(x, y) {
     if (inputBlocked() || fly || pickerAt) return;
     if (elGM && elGM.classList.contains('open')) { setGameMenu(false); return; }
     var c = cellAtCss(x, y); if (!c) return;
+    c = cellAtCssWide(x, y, c, !mode && !focusRoom);
     if (mode) {
       var res = confirmer.tapCell(mode, c.f, c.x);
       if (res.kind === 'confirm' && mode === 'room') { if (base.canPlaceRoom(c.f, c.x, NEW_W)) openPicker(c.f, c.x); else emit('bad', { k: 'room', f: c.f, x: c.x }); }
@@ -543,9 +560,12 @@
   var rec = new GZ.Recognizer({
     onTap: tapAtCss,
     onLongPress: function (x, y) { if (inputBlocked()) return; var c = cellAtCss(x, y), rm = c && roomAt(c.f, c.x); if (rm) openRoomPanel(rm, 'long-press'); },
-    onPan: function (dx, dy) { if (focusRoom || fly) return; var z = zf(); cam.x = Math.round(cam.x - dx * view.dpr / z); cam.y = Math.max(0, Math.round(cam.y - dy * view.dpr / z)); },
-    onPinchEnd: function () { }
+    onPan: function (dx, dy) { if (focusRoom || fly) return; var z = zf(); cam.x = Math.round(cam.x - dx * view.dpr / z); cam.y = Math.max(0, Math.round(cam.y - dy * view.dpr / z)); }
   });
+
+  function noPagePinch(e) { if (e.touches && e.touches.length > 1 && e.cancelable) e.preventDefault(); }
+  document.addEventListener('touchstart', noPagePinch, { passive: false }); document.addEventListener('touchmove', noPagePinch, { passive: false });
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (n) { document.addEventListener(n, function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false }); });
   function pev(e) { return { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }; }
   canvas.addEventListener('pointerdown', function (e) { try { canvas.setPointerCapture(e.pointerId); } catch (err) {} rec.down(pev(e)); });
   canvas.addEventListener('pointermove', function (e) { rec.move(pev(e)); });
