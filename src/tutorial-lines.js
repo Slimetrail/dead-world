@@ -29,7 +29,7 @@
   power: { line: 'Power: {made} made / {used} used ({net})' },
   offer: { title: 'This spot', dig: 'Dig', room: 'Room', stairs: 'Stairs', clearFree: 'Clear debris (free)', cleanStarter: 'Clean up: +{gain} materials ({days} days)', cleaning: 'Being cleaned: {days} days left', needClear: 'Clear the debris first' },
   pickWorker: { title: 'Who works shift {n}?', none: 'Nobody is free', cancel: 'Cancel' },
-  loadout: { title: 'MISSION LOADOUT', soldiers: 'Soldiers', rifleSlot: 'Rifle', sidearmSlot: 'Sidearm (handgun or melee)', rifle: 'Rifle', handgun: 'Handgun', melee: 'Melee', empty: 'Empty', take: 'Take off', stock: 'Armory: {rifle} rifles, {handgun} handguns, {melee} melee free', none: 'none left', close: 'Close' },
+  loadout: { title: 'MISSION LOADOUT', soldiers: 'Soldiers', rifleSlot: 'Rifle', sidearmSlot: 'Sidearm (handgun or baton)', rifle: 'Rifle', handgun: 'Handgun', baton: 'Baton', empty: 'Empty', take: 'Take off', stock: 'Armory: {rifle} rifles, {handgun} handguns, {baton} batons free', none: 'none left', close: 'Close' },
   roomJobs: {
     'command center': 'Runs the base.',
     'medical': 'Heals hurt survivors.',

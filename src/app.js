@@ -528,7 +528,7 @@
   function fillLoadout(msg) {
     if (!elLO) return; elLO.innerHTML = '';
     var head = document.createElement('div'); head.id = 'loHead'; var t = document.createElement('b'); t.id = 'loTitle'; t.textContent = L.loadout.title; head.appendChild(t);
-    var st = document.createElement('span'); st.id = 'loStock'; st.textContent = PD.fill(L.loadout.stock, { rifle: base.stockFree('rifle'), handgun: base.stockFree('handgun'), melee: base.stockFree('melee') }); head.appendChild(st);
+    var st = document.createElement('span'); st.id = 'loStock'; st.textContent = PD.fill(L.loadout.stock, { rifle: base.stockFree('rifle'), handgun: base.stockFree('handgun'), baton: base.stockFree('baton') }); head.appendChild(st);
     var cl = document.createElement('button'); cl.id = 'loClose'; cl.textContent = L.loadout.close; cl.onclick = function () { closeLoadout(); flyBack(); }; head.appendChild(cl); elLO.appendChild(head);
     var body = document.createElement('div'); body.id = 'loBody'; elLO.appendChild(body);
     var list = document.createElement('div'); list.id = 'loList'; body.appendChild(list);
@@ -549,7 +549,7 @@
     var h1 = document.createElement('b'); h1.textContent = L.loadout.rifleSlot; slots.appendChild(h1);
     slotBtn('loRifle', k.rifle ? L.loadout.rifle + ' (' + L.loadout.take + ')' : L.loadout.rifle + (base.stockFree('rifle') < 1 ? ': ' + L.loadout.none : ''), k.rifle, function () { kit('rifle', k.rifle ? null : 'rifle'); }, !k.rifle && base.stockFree('rifle') < 1);
     var h2 = document.createElement('b'); h2.textContent = L.loadout.sidearmSlot; slots.appendChild(h2);
-    ['handgun', 'melee'].forEach(function (it) {
+    ['handgun', 'baton'].forEach(function (it) {
       var on = k.sidearm === it, none = !on && base.stockFree(it) < 1;
       slotBtn('lo' + it.charAt(0).toUpperCase() + it.slice(1), L.loadout[it] + (on ? ' (' + L.loadout.take + ')' : none ? ': ' + L.loadout.none : ''), on, function () { kit('sidearm', on ? null : it); }, none);
     });

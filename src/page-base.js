@@ -15,6 +15,7 @@
     this.grid = opts.grid || new G.Grid({ rooms: this.world.rooms.map(function (r) { return { id: r.id, type: r.type }; }) });
     this.settings = settings(); this.tick = opts.tick || 0; this.menuOpen = false; this.realAccMs = 0; this.log = [];
     this.loadout = opts.loadout || {};
+    var lo = this.loadout; Object.keys(lo).forEach(function (id) { if (lo[id] && lo[id].sidearm === 'melee') lo[id].sidearm = 'baton'; });
     this.wave = null; this.zombies = []; this.waveCount = 0; this.stairsX = this.grid.stairsX; this._worldEv = this.world.events.length; this._gridEv = this.grid.events.length;
     if (D.v('page.waves') !== 'none') throw new Error('page.waves: only none is built (M2-Q2 A)');
     if (!opts.game) this.assignStarters();
@@ -177,7 +178,7 @@
     Object.keys(this.loadout).forEach(function (id) { var k = self.loadout[id]; var q = self._who(+id); if (!q || !q.alive) return; if (item === 'rifle' ? k.rifle : k.sidearm === item) n++; });
     return n;
   };
-  Base.prototype.stockFree = function (item) { return D.proposed('loadout.stock')[item] - this.stockUsed(item); };
+  Base.prototype.stockFree = function (item) { return D.v('loadout.stock')[item] - this.stockUsed(item); };
   Base.prototype.equipKit = function (pid, slot, item) {
     var slots = D.proposed('loadout.slots2'), p = this._who(pid);
     if (!p || !p.alive) return { ok: false, why: 'no such soldier' };
@@ -186,7 +187,7 @@
     if (item === null) { if (slot === 'rifle') k.rifle = false; else k.sidearm = null; this.loadout[pid] = k; return { ok: true }; }
     if (slots[slot].indexOf(item) < 0) return { ok: false, why: 'a ' + item + ' does not go in the ' + slot + ' slot' };
     var has = slot === 'rifle' ? k.rifle : k.sidearm === item; if (has) return { ok: true };
-    if (this.stockFree(item) < 1) return { ok: false, why: 'none left in the armory: all ' + D.proposed('loadout.stock')[item] + ' ' + item + 's are carried' };
+    if (this.stockFree(item) < 1) return { ok: false, why: 'none left in the armory: all ' + D.v('loadout.stock')[item] + ' ' + item + 's are carried' };
     if (slot === 'rifle') k.rifle = true; else k.sidearm = item;
     this.loadout[pid] = k; return { ok: true };
   };
