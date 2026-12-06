@@ -19,6 +19,7 @@
   function S2(v) { return Math.round(v * zf()); }
   var PUBLIC = document.documentElement.getAttribute('data-public') === '1';
   var qs = new URLSearchParams(PUBLIC ? '' : location.search);
+  var SPEED = window.DWClock.speedFromSearch(location.search, PUBLIC);
   var CLEAN = !!qs.get('clean');
   var R2POS = !!qs.get('r2pos');
 
@@ -27,7 +28,7 @@
 
   var NEW_W = GR.widthFor('other');
   var base, ticker;
-  function setBase(b) { base = b; if (typeof caches !== 'undefined' && caches) caches.forEach(function (c) { c.clear(); }); ticker = new T.Ticker({ seed: b.seed, showPlaceholders: b.settings.tickerShowPlaceholders  , cfg: T.Ticker.cfgFromSettings(b.settings) }); ticker.consume(base); shownMsg = null; }
+  function setBase(b) { base = b; warnIndex = 0; if (warnBar) warnBar.classList.remove('open'); if (buildMsg) buildMsg.classList.remove('open'); if (typeof caches !== 'undefined' && caches) caches.forEach(function (c) { c.clear(); }); ticker = new T.Ticker({ seed: b.seed, showPlaceholders: b.settings.tickerShowPlaceholders  , cfg: T.Ticker.cfgFromSettings(b.settings) }); ticker.consume(base); shownMsg = null; }
   function baseMs() { return base.tick * base.settings.tickRealMs; }
   var shownMsg = null;
   var cache = null, caches = null;
@@ -146,6 +147,7 @@
     ctx.fillStyle = 'rgba(6,7,10,0.62)'; ctx.fillRect(0, 0, view.w, view.h);
   }
   function draw() {
+    if (window.DWCloseup && DWCloseup.covering) return;
     if (flyK !== 1 && !inZoomFrame) return drawZoomFrame();
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = LK.skyColor; ctx.fillRect(0, 0, view.w, view.h);
@@ -242,8 +244,20 @@
     elLine.classList.toggle('ph', !!(msg && msg.placeholder)); elLine.classList.toggle('status', !!(msg && msg.status));
     elLine.classList.remove('roll'); void elLine.offsetWidth; elLine.classList.add('roll');
   }
+
+  var warnBar = document.getElementById('warnBar'), warnIndex = 0, warnUntil = 0, WARN_HOLD_MS = 20000, buildMsg = document.getElementById('buildMsg'), buildUntil = 0;
+  if (warnBar) warnBar.addEventListener('click', function () { warnBar.classList.remove('open'); });
+  if (buildMsg) buildMsg.addEventListener('click', function () { buildMsg.classList.remove('open'); });
+
+  function showBuildMsg(text) { if (!buildMsg) return; buildMsg.textContent = text; buildMsg.classList.add('open'); buildUntil = baseMs() + 6000; emit('buildLine', { text: text }); }
+  function warnFrame() {
+    if (buildMsg && buildMsg.classList.contains('open') && baseMs() > buildUntil) buildMsg.classList.remove('open');
+    if (!warnBar) return; var log = base.log;
+    for (; warnIndex < log.length; warnIndex++) { var e = log[warnIndex]; if (e.type === 'w:cropLost') { var W = L.warn || {}; warnBar.textContent = W.rootDeath || ''; warnBar.classList.add('open'); warnUntil = baseMs() + WARN_HOLD_MS; emit('rootsWarning', { why: e.data && e.data.why }); } }
+    if (warnBar.classList.contains('open') && baseMs() > warnUntil) warnBar.classList.remove('open');
+  }
   function tickerFrame() {
-    ticker.consume(base);
+    warnFrame(); ticker.consume(base);
     ticker.advance(baseMs());
 
     if (ticker.current !== shownMsg) showLine(ticker.current);
@@ -283,9 +297,12 @@
   var ROOM_TYPES = base.buildTypes();
   var acts = [], gameActive = false, lastSaveTick = 0, listeners = {};
   function emit(n, d) { (listeners[n] || []).forEach(function (fn) { try { fn(d); } catch (e) { setTimeout(function () { throw e; }); } }); }
+  var NO_ENGINEER = 'no free engineer';
   function applyAct(b, a) {
     if (a.k === 'dig') return b.dig(a.f, a.x);
-    if (a.k === 'room') { if (!b.footprintClear(a.f, a.x, GR.widthFor(a.type))) { b.lastWhy = L.offer.needClear; return null; } return b.placeRoom(a.type, a.f, a.x); }
+    if (a.k === 'room') { if (!b.footprintClear(a.f, a.x, GR.widthFor(a.type))) { b.lastWhy = L.offer.needClear; return null; }
+      var need = !b.hasBuilder(); if (need && !b.pickEngineer()) { b.lastWhy = NO_ENGINEER; return null; }
+      var pj = b.placeRoom(a.type, a.f, a.x); if (pj && need) { var who = b.autoBuilder(); b.lastBuilder = who ? { id: who.p.id, name: who.p.name || ('#' + who.p.id), type: a.type, vacated: who.vacated } : null; } else b.lastBuilder = null; return pj; }
     if (a.k === 'stairs') { if (b.needsClear(a.f, a.x)) { b.lastWhy = L.offer.needClear; return null; } return b.placeStairs(a.f, a.x); }
     if (a.k === 'clear') { var cl = b.clearCell(a.f, a.x); return cl && cl.ok ? cl : null; }
     if (a.k === 'kit') { var kt = b.equipKit(a.pid, a.slot, a.item); b.lastWhy = kt.ok ? null : kt.why; return kt.ok ? kt : null; }
@@ -334,6 +351,7 @@
   window.addEventListener('pagehide', function () { saveGame(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) saveGame(); });
   function clockHeld() { return !!(window.DWStart && window.DWStart.holdsClock()); }
+  function cuCovers() { return !!(window.DWCloseup && DWCloseup.covering); }
   function inputBlocked() { return base.menuOpen || !!(window.DWStart && window.DWStart.blocksInput()); }
 
   var confirmer = new GZ.Confirmer();
@@ -348,6 +366,17 @@
   });
 
   var elRP = document.getElementById('roomPanel'), rpRoom = null;
+
+  function closeupState(rm) { if (rm.type !== 'medical') return null; return base.world.people.some(function (p) { return p.alive && p.bed === rm.id; }) ? 'occupied' : 'empty'; }
+
+  var cuHist = false, cuIgnorePop = 0;
+  function closeupUp(type, st) { if (!window.DWCloseup || !DWCloseup.open(type, st)) return false; if (!cuHist && window.history && history.pushState) { history.pushState({ dwCloseup: 1 }, ''); cuHist = true; } return true; }
+  function closeupDown() { if (window.DWCloseup) DWCloseup.close(); if (cuHist) { cuHist = false; cuIgnorePop++; history.back(); } }
+  window.addEventListener('popstate', function () {
+    if (cuIgnorePop) { cuIgnorePop--; return; } if (!cuHist) return; cuHist = false;
+    if (rpRoom && rpTab) { setRpTab(null); history.pushState({ dwCloseup: 1 }, ''); cuHist = true; return; }
+    closeRoomPanel(); closeLoadout(); flyBack();
+  });
   function roomAt(f, x) { for (var i = 0; i < base.rooms.length; i++) { var r = base.rooms[i]; if (r.f === f && x >= r.x && x < r.x + r.w) return r; } return null; }
   function workersLabel(rid) { return L.room.workers + ': ' + base.world.people.filter(function (q) { return q.alive && q.work && q.work.room === rid; }).length; }
   function fillRoomPanel() {
@@ -447,6 +476,7 @@
       var row = document.createElement('div'); row.className = 'shiftRow'; row.dataset.shift = si; if (sh.now) row.classList.add('now');
       var h = document.createElement('b'); h.textContent = PD.fill(L.panel.shift, { n: sh.n }) + (sh.now ? ' (' + L.panel.shiftNow + ')' : '') + ': '; row.appendChild(h);
       if (!sh.people.length) { var e = document.createElement('span'); e.textContent = L.panel.nobody; row.appendChild(e); }
+      if (sh.open) { var os = document.createElement('span'); os.className = 'openSlot'; os.dataset.slot = si; os.textContent = ' ' + (sh.open.name ? PD.fill(L.panel.openSlot, { name: sh.open.name }) : L.panel.openSlotDone); row.appendChild(os); }
       sh.people.forEach(function (pp) { var sp = document.createElement('span'); sp.className = 'who'; sp.textContent = PD.personLine(pp, L.panel) + ' '; row.appendChild(sp);
         row.appendChild(pbtn('rpRem' + pp.id + '_' + si, L.panel.remove, function () { var left = pp.shifts.filter(function (x) { return x !== si; }); panelAct(left.length ? { k: 'assign', pid: pp.id, room: info.id, shifts: left } : { k: 'unassign', pid: pp.id }); })); });
 
@@ -533,7 +563,9 @@
   function closePicker() { pickerAt = null; elPK.classList.remove('open'); confirmer.reset(); }
   function pickRoom(t) {
     if (!pickerAt) return null; var a = { k: 'room', f: pickerAt.f, x: pickerAt.x, type: t }; closePicker();
-    var res = doAct(a); if (!res) { a.why = base.lastWhy || null; emit('bad', a); } draw(); return res;
+    var res = doAct(a); if (!res) { a.why = base.lastWhy || null; emit('bad', a); if (base.lastWhy === NO_ENGINEER) showBuildMsg(L.build.noEngineer); }
+    else if (base.lastBuilder) showBuildMsg(PD.fill(L.build.started, { name: base.lastBuilder.name, room: t.charAt(0).toUpperCase() + t.slice(1) }));
+    draw(); return res;
   }
 
   var fly = null, flyHome = null, FLY_MS = DT.v('camera.flyMs');
@@ -563,8 +595,8 @@
   }
 
   function focusRoomNow(r) { if (!flyHome) flyHome = { c: viewCenter(), zi: zoomI }; fly = null; flyK = 1; focusRoom = r; setZI(roomZoom()); var k = camFor(roomCenter(r), zoomI); cam.x = k.x; cam.y = k.y; }
-  function unfocusNow() { var h = flyHome; flyHome = null; focusRoom = null; fly = null; flyK = 1; if (window.DWRoomArtR4) DWRoomArtR4.focus = null; if (h) { setZI(h.zi); var k = camFor(h.c, zoomI); cam.x = k.x; cam.y = k.y; } caches[ZOOMS.length - 1].clear(); }
-  function flyBack() { if (!flyHome) { focusRoom = null; return; } var h = flyHome; flyHome = null; focusRoom = null; if (window.DWRoomArtR4) DWRoomArtR4.focus = null; startFly(h.c, h.zi, function () { caches[ZOOMS.length - 1].clear(); emit('flyBack', zoomI); }); }
+  function unfocusNow() { closeupDown(); var h = flyHome; flyHome = null; focusRoom = null; fly = null; flyK = 1; if (window.DWRoomArtR4) DWRoomArtR4.focus = null; if (h) { setZI(h.zi); var k = camFor(h.c, zoomI); cam.x = k.x; cam.y = k.y; } caches[ZOOMS.length - 1].clear(); }
+  function flyBack() { closeupDown(); if (!flyHome) { focusRoom = null; return; } var h = flyHome; flyHome = null; focusRoom = null; if (window.DWRoomArtR4) DWRoomArtR4.focus = null; startFly(h.c, h.zi, function () { caches[ZOOMS.length - 1].clear(); emit('flyBack', zoomI); }); }
 
   function barracks() { for (var i = 0; i < base.rooms.length; i++) if (base.rooms[i].type === 'barracks') return base.rooms[i]; return null; }
   function $id(i) { return document.getElementById(i); }
@@ -581,6 +613,7 @@
   function slotMs(slot, pid) { var now = performance.now(), a = slotAnim[slot]; if (!a || a.pid !== pid) { a = slotAnim[slot] = { pid: pid, t0: now - (LA ? LA.total() : 0) - 1 }; } return now - a.t0; }
   function paintSlots() { if (!LA) return; var k = animScale(); elLO.querySelectorAll('canvas.loAnim').forEach(function (cv) { var s = +cv.dataset.slot, pid = base.squad[s]; if (pid == null) return; var f = LA.paint(cv, slotMs(s, pid), k); cv.dataset.anim = f.anim; cv.dataset.frame = f.i; }); }
   function storeName() { return base.weaponStore() === 'lockup' ? L.loadout.lockup : L.loadout.barracks; }
+  function missionPowerText() { var w = loMission && base.squadIds().length ? base.missionWarning(loMission) : null; return w ? w.text : ''; }
   function fillLoadout(msg) {
     if (!elLO) return; elLO.innerHTML = '';
     var head = el('div', null, null, 'loHead'); head.appendChild(el('b', null, L.loadout.title, 'loTitle'));
@@ -594,7 +627,7 @@
       free.forEach(function (id) { var q = base._who(id), b = el('button', null, PD.personLine({ id: id, name: q.name || null, tired: q.tired, passedOut: !!q.passedOut }, L.panel), 'loPick' + id); b.dataset.pid = id;
         b.onclick = function () { if (inputBlocked()) return; var slot = loPick; if (doAct({ k: 'squadAssign', slot: slot, pid: id })) { slotAnim[slot] = { pid: id, t0: performance.now() }; loPick = null; fillLoadout(); emit('squadAssign', { slot: slot, pid: id }); } else fillLoadout(base.lastWhy); }; pk.appendChild(b); });
       var cn = el('button', null, L.loadout.cancel, 'loPickCancel'); cn.onclick = function () { loPick = null; fillLoadout(); }; pk.appendChild(cn); body.appendChild(pk);
-      body.appendChild(el('div', null, msg || '', 'loMsg')); return;
+      body.appendChild(el('div', null, msg || missionPowerText(), 'loMsg')); return;
     }
     var row = el('div', null, null, 'loSlots'), k = animScale(); body.appendChild(row);
     base.squad.forEach(function (pid, s) {
@@ -609,7 +642,7 @@
       var lb = el('button', null, L.loadout.loadoutBtn, 'loLoadout' + s); lb.disabled = pid == null; lb.onclick = function () { if (inputBlocked() || pid == null) return; openCard(pid, s); }; btns.appendChild(lb);
       col.appendChild(btns); row.appendChild(col);
     });
-    body.appendChild(el('div', null, msg || '', 'loMsg')); paintSlots();
+    body.appendChild(el('div', null, msg || missionPowerText(), 'loMsg')); paintSlots();
   }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   function stockText() { return storeName() + ': ' + [plural(base.stockFree('rifle'), 'rifle', 'rifles'), plural(base.stockFree('handgun'), 'handgun', 'handguns'), plural(base.stockFree('baton'), 'baton', 'batons'), base.stockFree('scrap') + ' scrap', base.stockFree('plate') + ' plate'].join(', ') + ' free'; }
@@ -627,15 +660,15 @@
     var p = base._who(cardPid), C = window.DWCard; if (!p || !C) { closeCard(); return; } var d = C.card(base.world, p, { index: faceIndex(p.id) }), T = L.card; elCard.textContent = '';
     var wrap = el('div', 'icWrap'); elCard.appendChild(wrap);
     var left = el('div', 'icLeft'); wrap.appendChild(left);
-    left.appendChild(el('div', 'icMood', d.line, 'icMood')).dataset.moodId = d.moodId;
+    if (!d.dead) left.appendChild(el('div', 'icMood', d.line, 'icMood')).dataset.moodId = d.moodId;
     var card = el('div', 'icCard', null, 'icCardBox'); card.dataset.pid = p.id; left.appendChild(card);
-    card.appendChild(el('div', 'icBand', T.title));
+    card.appendChild(el('div', 'icBand', d.dead ? T.title + ' - ' + T.dead : T.title, d.dead ? 'icDead' : null));
     var inner = el('div', 'icInner'); card.appendChild(inner);
     var ph = el('div', 'icPhoto'); var cv = el('canvas', null, null, 'icFace'); cv.style.imageRendering = 'pixelated';
     var cellPx = Math.max(1, Math.floor(76 * view.dpr / window.DWCardFace.GW)); window.DWCardFace.draw(cv, d.face.variant, p.id, cellPx); cv.style.width = (cv.width / view.dpr) + 'px'; cv.style.height = (cv.height / view.dpr) + 'px'; ph.appendChild(cv); inner.appendChild(ph);
     var st = el('div', 'icStats', null, 'icStats');
     function statRow(k, v, id) { var r = el('div', 'icRow'); r.id = id; r.appendChild(el('span', 'icK', k)); r.appendChild(el('span', 'icV', v)); st.appendChild(r); }
-    statRow(T.intel, d.intelligence + '', 'icIntel'); statRow(T.health, d.health + '/' + d.healthMax, 'icHealth'); statRow(T.morale, T.levels[d.band] + ' (' + d.morale + '%)', 'icMorale'); statRow(T.age, d.age + '', 'icAge'); statRow(T.traits, d.traits.join(', '), 'icTraits');
+    statRow(T.intel, d.intelligence + '', 'icIntel'); statRow(T.health, d.dead ? T.deadHealth : d.health + '/' + d.healthMax, 'icHealth'); if (d.hunger != null && !d.dead) statRow(T.hunger, d.hunger + '%', 'icHunger'); if (!d.dead) statRow(T.morale, T.levels[d.band] + ' (' + d.morale + '%)', 'icMorale'); statRow(T.age, d.age + '', 'icAge'); statRow(T.traits, d.traits.join(', '), 'icTraits');
     inner.appendChild(st);
     var foot = el('div', 'icFoot'); foot.appendChild(el('b', null, p.name || ('#' + p.id), 'icName')); foot.appendChild(el('span', null, T.from + ': ' + d.state, 'icState')); card.appendChild(foot);
     var right = el('div', 'icRight'); wrap.appendChild(right);
@@ -665,7 +698,7 @@
     var tp = el('div', 'mcType', M.tabs[type].toUpperCase(), 'mcTypeText'); paper.appendChild(tp);
     paper.appendChild(el('div', 'mcLine', M.type + ': ' + M.tabs[type].toUpperCase())); paper.appendChild(el('div', 'mcLine', M.reward.toUpperCase() + ': ' + M.rewards[type].replace('{n} ', '').replace('(s)', 's').toUpperCase(), 'mcReward'));
     paper.appendChild(el('div', 'mcBrief', M.brief[type], 'mcBrief'));
-    var btns = el('div', 'mcBtns'); var pb = el('button', null, M.pick, 'mcPick'); pb.onclick = function () { if (inputBlocked()) return; openLoadout(null, 'mission', type); }; btns.appendChild(pb);
+    var btns = el('div', 'mcBtns'); var pb = el('button', null, M.pick, 'mcPick'); pb.onclick = function () { if (inputBlocked()) return; closeMissionCard(); openLoadout(null, 'mission', type); };     btns.appendChild(pb);
     var bk = el('button', null, M.back, 'mcBack'); bk.onclick = function () { closeMissionCard(); }; btns.appendChild(bk); paper.appendChild(btns);
     var mark = el('div', 'mcMark', null, 'mcMark'); mark.dataset.diff = diff; mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', diff); paper.appendChild(mark);
     elMC.classList.add('open'); emit('missionCard', { type: type, diff: diff });
@@ -689,7 +722,7 @@
     return best || c;
   }
   function tapAtCss(x, y) {
-    if (inputBlocked() || fly || loadoutOpen()) return;
+    if (inputBlocked() || cuCovers() || fly || loadoutOpen()) return;
     if (pickerAt) { closePicker(); draw(); }
     if (elGM && elGM.classList.contains('open')) { setGameMenu(false); return; }
     var c = cellAtCss(x, y); if (!c) return;
@@ -702,7 +735,10 @@
       draw(); return;
     }
     if (focusRoom) { var fr0 = roomAt(c.f, c.x); if (!fr0 || fr0.id !== focusRoom.id) { closeRoomPanel(); flyBack(); } return; }
-    var rm = roomAt(c.f, c.x); if (rm) { closeOffer(); flyToRoom(rm, function () { openRoomPanel(rm, 'tap'); }); } else { closeRoomPanel(); openOffer(c.f, c.x); }
+    var rm = roomAt(c.f, c.x);
+    if (!rm && base.cell(c.f, c.x).t === 'stairs') return;
+    if (rm) { closeOffer(); var cst = closeupState(rm); if (window.DWCloseup && DWCloseup.has(rm.type)) DWCloseup.prefetch(rm.type, cst); flyToRoom(rm, function () { closeupUp(rm.type, cst); openRoomPanel(rm, 'tap'); }); }
+    else { closeRoomPanel(); openOffer(c.f, c.x); }
   }
   function setZoom(i, cx, cy) {
     i = Math.max(1, Math.min(ZOOMS.length - 1, i)); if (i === zoomI) return;
@@ -714,8 +750,8 @@
   }
   var rec = new GZ.Recognizer({
     onTap: tapAtCss,
-    onLongPress: function (x, y) { if (inputBlocked()) return; var c = cellAtCss(x, y), rm = c && roomAt(c.f, c.x); if (rm) openRoomPanel(rm, 'long-press'); },
-    onPan: function (dx, dy) { if (focusRoom || fly) return; var z = zf(); cam.x = Math.round(cam.x - dx * view.dpr / z); cam.y = Math.max(0, Math.round(cam.y - dy * view.dpr / z)); }
+    onLongPress: function (x, y) { if (inputBlocked() || cuCovers()) return; var c = cellAtCss(x, y), rm = c && roomAt(c.f, c.x); if (rm) openRoomPanel(rm, 'long-press'); },
+    onPan: function (dx, dy) { if (focusRoom || fly || cuCovers()) return; var z = zf(); cam.x = Math.round(cam.x - dx * view.dpr / z); cam.y = Math.max(0, Math.round(cam.y - dy * view.dpr / z)); }
   });
 
   function noPagePinch(e) { if (e.touches && e.touches.length > 1 && e.cancelable) e.preventDefault(); }
@@ -742,7 +778,7 @@
   var frameErrors = [];
   function frame(t) {
     try {
-      if (last != null && !clockHeld()) base.update(t - last);
+      if (last != null && !clockHeld()) base.update(t - last, SPEED);
       last = t; tickerFrame(t); flyStep(t); draw();
       if (gameActive && base.tick - lastSaveTick >= 100) saveGame();
       if (rpRoom) { fillRoomPanel(); renderPanel(false); placePanel(); }
@@ -774,7 +810,7 @@
     screenRect: function (f, x, w) { var r = canvas.getBoundingClientRect(), xy = worldToScreen(f, x); return { left: r.left + xy[0] / view.dpr, top: r.top + xy[1] / view.dpr, width: S2((w || 1) * G.cellPx) / view.dpr, height: S2(G.floorPx) / view.dpr }; },
     roomRect: function (i) { var rm = base.rooms[i || 0]; return rm ? DWApp.screenRect(rm.f, rm.x, rm.w) : null; },
     openPicker: openPicker, setGameMenu: setGameMenu, get gameMenuOpen() { return !!(elGM && elGM.classList.contains('open')); }, openOffer: openOffer, offerDo: offerDo, get offerAt() { return offerAt; }, devWave: devWave,
-    openLoadout: function (r) { openLoadout(r || barracks(), 'test'); }, closeLoadout: closeLoadout, get loadoutOpen() { return loadoutOpen(); }, get loadoutPicking() { return loPick; }, get pickShift() { return pickShift; },
+    openLoadout: function (r) { openLoadout(r || barracks(), 'test'); }, closeLoadout: closeLoadout, closeFromCloseup: function () { closeRoomPanel(); closeLoadout(); flyBack(); }, get cuHist() { return cuHist; }, get loadoutOpen() { return loadoutOpen(); }, get loadoutPicking() { return loPick; }, get pickShift() { return pickShift; },
     openPicker: openPicker, pickRoom: pickRoom, get pickerAt() { return pickerAt; }, ROOM_TYPES: ROOM_TYPES, flyToRoom: flyToRoom, get flying() { return !!fly; }, openCard: openCard, closeCard: closeCard, get cardPid() { return cardPid; }, openMissionCard: openMissionCard, closeMissionCard: closeMissionCard, get missionCardType() { return mcType; }, setRpTab: setRpTab, get rpTab() { return rpTab; }, get slotAnim() { return slotAnim; }, fillLoadout: fillLoadout, barracks: barracks,
     lookAt: function (f, x) { fly = null; var z = zf(); cam.x = Math.round(x * G.cellPx + G.cellPx / 2 - view.w / z / 2); cam.y = Math.max(0, Math.round(G.skyPx + f * G.floorPx + G.floorPx / 2 - view.h / z / 2)); draw(); },
     tutorialCells: function () {
@@ -857,7 +893,7 @@
       out.loadedNow = cache.loaded.size; out.onScreenNow = vc.onScreen.length; out.textureMBNow = +(cache.textureBytes() / 1048576).toFixed(1);
 
       var ob = new S.Base({ seed: 4242 }), ctl = new S.Base({ seed: 4242 });
-      setBase(ob); [ob, ctl].forEach(function (b) { b.staffRoom(b.rooms.filter(function (r) { return r.type === 'hydroponics'; })[0], 3); b.staffRoom(b.rooms.filter(function (r) { return r.type === 'power plant'; })[0], 3); });
+      setBase(ob); [ob, ctl].forEach(function (b) { b.staffRoom(b.rooms.filter(function (r) { return r.type === 'hydroponics'; })[0], 4); b.staffRoom(b.rooms.filter(function (r) { return r.type === 'power plant'; })[0], 4); });
       var room = ob.rooms.filter(function (r) { return r.type === 'hydroponics'; })[0], rk = C.chunkKeyFor(room.f, room.x, chunkOpts());
       function farmWork(b) { return b.world.farmShift.reduce(function (a, v) { return a + v; }, 0) + b.world.dayLog.reduce(function (a, d) { return a + d.harvest; }, 0); }
       cam.x = 500 * G.cellPx; cam.y = 40 * G.floorPx; draw();

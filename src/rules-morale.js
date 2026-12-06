@@ -44,6 +44,7 @@
     switch (mover) {
       case 'judgeOverruled': amount = n * D.v('tyranny.judgeOverruled').stepsPerJudge; break;
       case 'prisonerToZombie': amount = D.v('prisoner.toZombieCost').tyrannyStep; break;
+      case 'hunger': amount = n;  break;
       case 'recRoom': amount = D.v('tyranny.recRoom')[Math.max(1, Math.min(D.v('tyranny.recRoom').length, n || 1)) - 1]; break;
       default: amount = 0;
     }

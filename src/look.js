@@ -428,7 +428,7 @@
     var feet = R4 ? Math.round(R4_FEET_UP * z.s) : 0, padX = 140 * z.s, padY = 160 * z.s;
     base.people.forEach(function (p, idx) {
       if (!p.alive) return;
-      var st = LF.personState(base, p, tMs), pt = toScreen(st.x, SKY + st.f * FH + IH);
+      var st = LF.personState(base, p, tMs), pt = toScreen(st.x, SKY + (st.fy != null ? st.fy : st.f) * FH + IH);
       var wpn = weaponOf(p), anim = st.anim, ms = st.ms, facing = st.facing, zc = Infinity;
       (zx[st.f] || []).forEach(function (qx) { zc = Math.min(zc, Math.abs(qx - p.x)); });
       if (R4) {

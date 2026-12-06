@@ -26,8 +26,9 @@
     var r = rngFor(world.seed, p.id), a = D.proposed('card.age'), i = D.proposed('card.intelligence');
     var age = a.min + r.int(a.max - a.min + 1), intel = i.min + r.int(i.max - i.min + 1), state = STATES[r.int(STATES.length)];
     var pct = moralePct(p), band = moraleBand(pct), view = leaderView(world, p), id = moodId(band, view, p.id), ln = lineById(id);
-    return { id: p.id, name: p.name || 'Survivor', state: state, age: age, intelligence: intel, health: p.health, healthMax: D.v('health.max'), morale: pct, band: band, view: view, traits: [p.trait],
-      moodId: id, moodPlace: ln ? ln.place : null, line: ln ? ln.text.replace(/\{name\}/g, firstName(p.name)) : '', face: { variant: (opts && opts.index != null ? opts.index : p.id) } };
+    var dead = p.alive === false;
+    return { id: p.id, dead: dead, name: p.name || 'Survivor', state: state, age: age, intelligence: intel, health: p.health, healthMax: D.v('health.max'), hunger: typeof p.hunger === 'number' ? Math.round(p.hunger) : null, morale: pct, band: band, view: view, traits: [p.trait],
+      moodId: dead ? null : id, moodPlace: !dead && ln ? ln.place : null, line: !dead && ln ? ln.text.replace(/\{name\}/g, firstName(p.name)) : '', face: { variant: (opts && opts.index != null ? opts.index : p.id) } };
   }
   return { card: card, moralePct: moralePct, moraleBand: moraleBand, leaderView: leaderView, moodId: moodId, lineById: lineById, STATES: STATES, draft: function () { return !MOOD.final; } };
 });

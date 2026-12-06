@@ -26,7 +26,7 @@
 
   function effect(person, verdict) {
     if (verdict === 'letgo') { person.accused = false; person.backToWork = true; return { type: 'verdict', person: person.id, verdict: verdict, effect: 'back to work' }; }
-    return { type: 'verdict', person: person.id, verdict: verdict, effect: 'OPEN: recorded only' };
+    return { type: 'verdict', person: person.id, verdict: verdict, effect: verdict === 'kill' ? 'dies' : verdict === 'exile' ? 'exiled' : 'imprisoned' };
   }
   return { verdicts: verdicts, pickJudges: pickJudges, decide: decide, effect: effect };
 });

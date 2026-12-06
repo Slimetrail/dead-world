@@ -172,6 +172,10 @@
     max-height: calc(100vh - var(--top-b, 56px) - 12px - var(--sab, 0px)); overflow: auto; background: rgba(12, 14, 18, .82); border: 2px solid rgba(255, 255, 255, .45); border-radius: 8px; padding: 6px 10px;
     text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000; }
   #idCard.open, #missionCard.open { display: block; }
+  #warnBar { position: fixed; left: calc(8px + var(--sal, 0px)); right: calc(8px + var(--sar, 0px)); bottom: calc(6px + var(--sab, 0px)); z-index: 20; display: none; box-sizing: border-box; min-height: 40px; padding: 8px 12px; color: #fff; background: rgba(120, 20, 20, .95); border: 2px solid #ffb4a0; border-radius: 6px; font: 700 15px/1.25 system-ui, sans-serif; text-shadow: 1px 1px 0 #000; }
+  #warnBar.open { display: block; }
+  #buildMsg { position: fixed; left: calc(8px + var(--sal, 0px)); right: calc(8px + var(--sar, 0px)); bottom: calc(6px + var(--sab, 0px)); z-index: 19; display: none; box-sizing: border-box; min-height: 40px; padding: 8px 12px; color: #fff; background: rgba(12, 14, 18, .92); border: 2px solid rgba(255, 255, 255, .6); border-radius: 6px; font: 700 15px/1.25 system-ui, sans-serif; text-shadow: 1px 1px 0 #000; }
+  #buildMsg.open { display: block; }
   .icWrap { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; } .icLeft { flex: 0 1 430px; min-width: 300px; } .icRight { flex: 1 1 200px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .icMood { font: italic 700 16px/1.25 system-ui, sans-serif; padding: 2px 4px 6px; min-height: 20px; }
   .icCard { background: linear-gradient(180deg, #f3efe2 0%, #dfe6ea 100%); color: #1b2230; border: 3px solid #1f3a66; border-radius: 10px; overflow: hidden; text-shadow: none; box-shadow: 0 0 0 2px #000; }
@@ -213,6 +217,11 @@
   #roomPanel.compact button:disabled { opacity: .5; }
   #loadoutPanel button { min-width: 44px; }
   @media (max-width: 520px) { .loBtns { flex-direction: column; } .loBtns button { flex: 0 0 auto !important; width: 100%; } }
+  body.cu-open #top { background: rgba(21,21,21,.35) !important; }
+  body.cu-open #label { background: rgba(0,0,0,.45); }
+  body.cu-open #ticker { background: rgba(21,21,21,.5); border-bottom-color: transparent; }
+  body.cu-open #roomPanel.intab, body.cu-open #loadoutPanel { background: rgba(27,31,36,.92) !important; }
+  body.cu-open:has(#roomPanel.open) #closeupBack, body.cu-open:has(#loadoutPanel.open) #closeupBack { display: none !important; }
 </style>
 </head>
 <body>
@@ -243,6 +252,8 @@
 <div id="cellOffer"></div>
 <div id="idCard"></div>
 <div id="missionCard"></div>
+<div id="warnBar" role="alert"></div>
+<div id="buildMsg" role="status"></div>
 <div id="loadoutPanel"></div>
 <div id="waveSign"></div>
 <div id="tutorial"><div id="tutRing"></div><div id="tutBox"><span id="tutLine"></span><button id="tutGot"></button><button id="tutSkip"></button></div></div>
@@ -306,6 +317,8 @@
 <script src="roomart-r4/dw-roomart-r4.js"></script>
 <script src="src/gestures.js"></script>
 <script src="src/layout.js"></script>
+<script src="look3d/closeups/closeups-manifest.js"></script>
+<script src="src/closeup.js"></script>
 <script src="src/app.js"></script>
 <script src="src/pwa.js"></script>
 <script src="src/sound-flow.js"></script>

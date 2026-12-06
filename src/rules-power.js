@@ -1,10 +1,12 @@
-(function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./data-table.js'), require('./rules-staffing.js')); else root.DWPower = factory(root.DWData, root.DWStaffing); })(typeof self !== 'undefined' ? self : this, function (D, ST) {
+(function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./data-table.js'), require('./rules-staffing.js'), require('./rules-clock.js')); else root.DWPower = factory(root.DWData, root.DWStaffing, root.DWClock); })(typeof self !== 'undefined' ? self : this, function (D, ST, Clock) {
   'use strict';
   function tierIdx(tier, arr) { return Math.max(1, Math.min(arr.length, tier || 1)) - 1; }
 
   function plantOutput(room) {
-    var w = Math.min(room.workers || 0, ST.slots('power plant', room.slotUpgrades));
-    return w * D.v('plant.perWorkerByTier')[tierIdx(room.tier, D.v('plant.perWorkerByTier'))];
+    var heads = Math.min(room.workers || 0, ST.slots('power plant', room.slotUpgrades));
+    var w = Math.min(room.effWorkers == null ? room.workers || 0 : room.effWorkers, ST.slots('power plant', room.slotUpgrades));
+
+    return w * ST.speed(heads) * D.v('plant.perWorkerByTier')[tierIdx(room.tier, D.v('plant.perWorkerByTier'))];
   }
 
   function draw(room) {
@@ -43,33 +45,89 @@
   function knows(type) { return KNOWN.indexOf(type) >= 0; }
   function isFixed(type) { return type === 'command center' || type === 'barracks' || type === 'power plant'; }
 
-  function resolve(rooms, rng) {
+  var TIERS = ['critical', 'high', 'normal', 'low'];
+  var TIER_OF = { 'power plant': 'critical', 'command center': 'critical', 'barracks': 'critical', 'security door': 'high', 'medical': 'high', 'hydroponics': 'high', 'entrance': 'high', 'rec room': 'low', 'torture': 'low', 'training': 'low', 'quartermaster': 'normal' };
+  function tierOf(type) { return TIER_OF[type] || 'normal'; }
+  function tierRank(type) { return TIERS.indexOf(tierOf(type)); }
+
+  function idKey(o) { var id = o.id; if (typeof id === 'number') return id; var m = String(id).split(':'); return Number(m[m.length - 1]); }
+  function priorityOrder(cand) {
+    return cand.map(function (o, i) { return { o: o, i: i, r: tierRank(o.type) }; }).sort(function (a, b) { return a.r - b.r || (idKey(b.o) - idKey(a.o)) || a.i - b.i; }).map(function (x) { return x.o; });
+  }
+
+  function resolve(rooms, rng, mem) {
 
     if (D.v('power.storageBetweenShifts') !== 'none') throw new Error('power.storageBetweenShifts: only none is built');
     var supply = 0;
     rooms.forEach(function (r) { if (r.type === 'power plant') supply += plantOutput(r); });
+    var blackout = supply <= 0;
     var fixed = 0;
-    rooms.forEach(function (r) { if (r.type === 'barracks') fixed += draw(r); });
-    var out = rooms.map(function (r) { return { id: r.id, type: r.type, draw: draw(r), powered: true, cut: false, manualOff: !!r.manualOff }; });
+    rooms.forEach(function (r) { if (r.type === 'barracks' && !blackout) fixed += draw(r); });
+    var out = rooms.map(function (r) { return { id: r.id, type: r.type, draw: draw(r), powered: true, cut: false, manualOff: !!r.manualOff, tier: tierOf(r.type), priority: null }; });
 
     out.forEach(function (o) { if (o.manualOff && !isFixed(o.type)) { o.powered = false; o.draw = 0; } });
-    var blackout = supply <= 0;
+
+    var res = mem && mem.reserve, resCap = function (o) { return o.draw * D.v('power.barracksReserve').hours; };
+    if (blackout) out.forEach(function (o) {
+      if (o.type !== 'barracks') return; var need = o.draw, have = res ? (res[o.id] == null ? resCap(o) : res[o.id]) : resCap(o);
+      o.draw = 0; o.onReserve = true;
+      if (have >= need && need > 0) { have -= need; o.fromReserve = need; } else { o.powered = false; o.dark = true; o.fromReserve = 0; }
+      if (res) res[o.id] = have; o.reserveLeft = have;
+    });
     var budget = Math.max(0, supply - fixed);
     var cand = out.filter(function (o) { return !isFixed(o.type) && o.powered && o.draw > 0; });
     var demand = cand.reduce(function (a, o) { return a + o.draw; }, 0);
     var state = blackout ? 'blackout' : 'ok';
+    var order = priorityOrder(cand);
+    order.forEach(function (o, n) { o.priority = n + 1; });
     if (blackout) { out.forEach(function (o) { if (!isFixed(o.type)) { o.powered = false; o.cut = true; } }); }
     else if (demand > budget) {
       state = 'overdraw';
-      var pool = cand.slice(), left = demand;
-      while (left > budget && pool.length) { var i = Math.floor(rng.next() * pool.length), o = pool.splice(i, 1)[0]; o.powered = false; o.cut = true; left -= o.draw; }
+      var hour = mem && typeof mem.hour === 'number' ? mem.hour : 0, last = (mem && mem.lastDark) || {};
+      var cmp = function (x, y) { return x === y ? 0 : x > y ? 1 : -1; };
+      var litCap = D.v('power.rotation').litCapHours, lit = function (o) { return Math.min(litCap, last[o.id] == null ? Infinity : hour - last[o.id] - 1); };
+
+      var dRun = (mem && mem.darkRun) || {}, dDay = (mem && mem.darkDay && mem.darkDay.n) || {};
+      var shed = order.map(function (o, i) { return { o: o, i: i }; }).sort(function (a, b) {
+        var ta = tierRank(b.o.type) - tierRank(a.o.type);
+        if (ta) return ta;
+        var da = cmp(dDay[a.o.id] || 0, dDay[b.o.id] || 0); if (da) return da;
+        var ra = cmp(dRun[a.o.id] || 0, dRun[b.o.id] || 0); if (ra) return ra;
+        var la = cmp(lit(b.o), lit(a.o)); if (la) return la;
+        return (b.o.draw - a.o.draw) || (idKey(a.o) - idKey(b.o)) || (a.i - b.i);
+      }).map(function (x) { return x.o; });
+
+      var run = mem && mem.litRun ? mem.litRun : {}, left = demand, dark = [], forced = [];
+      shed.forEach(function (o) { if (tierOf(o.type) !== 'critical' && (run[o.id] || 0) >= litCap) { forced.push(o); dark.push(o); left -= o.draw; o.forcedDark = true; } });
+      for (var i = 0; i < shed.length && left > budget; i++) { if (shed[i].forcedDark) continue; dark.push(shed[i]); left -= shed[i].draw; }
+
+      dark.slice().filter(function (o) { return !o.forcedDark; }).sort(function (a, b) { return (tierRank(a.type) - tierRank(b.type)) || cmp(dRun[b.id] || 0, dRun[a.id] || 0) || (dDay[b.id] || 0) - (dDay[a.id] || 0) || (a.draw - b.draw) || (idKey(b) - idKey(a)); }).forEach(function (o) { if (left + o.draw <= budget) { left += o.draw; dark.splice(dark.indexOf(o), 1); } });
+      dark.forEach(function (o) { o.powered = false; o.cut = true; });
+
+      var keep = shed.filter(function (o) { return !o.cut; }).reverse().concat(shed.filter(function (o) { return o.cut; }).reverse());
+      keep.forEach(function (o, k) { o.priority = k + 1; });
     }
+    if (mem && typeof mem.hour === 'number') {
+      if (!mem.litRun) mem.litRun = {};
+      if (state === 'overdraw') out.forEach(function (o) { if (isFixed(o.type) || !(o.draw > 0 || o.cut)) return; mem.litRun[o.id] = o.cut ? 0 : (mem.litRun[o.id] || 0) + 1; });
+      else Object.keys(mem.litRun).forEach(function (k) { delete mem.litRun[k]; });
+    }
+    if (mem && typeof mem.hour === 'number') {
+      if (!mem.darkRun) mem.darkRun = {}; var dayNo = Math.floor(mem.hour / Clock.hoursPerDay()); if (!mem.darkDay) mem.darkDay = { day: dayNo, n: {} }; else if (mem.darkDay.day !== dayNo) { mem.darkDay.day = dayNo; mem.darkDay.n = {}; }
+      out.forEach(function (o) { if (isFixed(o.type)) return; if (o.cut) { mem.darkRun[o.id] = (mem.darkRun[o.id] || 0) + 1; mem.darkDay.n[o.id] = (mem.darkDay.n[o.id] || 0) + 1; } else mem.darkRun[o.id] = 0; });
+    }
+    if (mem && mem.lastDark && typeof mem.hour === 'number') out.forEach(function (o) { if (o.cut) mem.lastDark[o.id] = mem.hour; });
     var used = fixed;
     out.forEach(function (o) { if (o.powered && !isFixed(o.type)) used += o.draw; });
-    return { supply: supply, budget: budget, demand: demand, used: used, state: state, rooms: out };
+    if (!blackout && res) out.forEach(function (o) {
+      if (o.type !== 'barracks') return; var c = resCap(o), have = res[o.id] == null ? c : res[o.id], put = Math.max(0, Math.min(supply - used, c - have, o.draw));
+      if (put > 0) { used += put; have += put; o.charge = put; } res[o.id] = have; o.reserveLeft = have;
+    });
+    var priority = order.slice().sort(function (a, b) { return a.priority - b.priority; }).map(function (o) { return { id: o.id, type: o.type, tier: o.tier, rank: o.priority, draw: o.draw, powered: o.powered }; });
+    return { supply: supply, budget: budget, demand: demand, used: used, state: state, priority: priority, rooms: out };
   }
 
   function workerDraw() { return D.v('draw.maintenance'); }
-  return { workerDraw: workerDraw, plantOutput: plantOutput, draw: draw, resolve: resolve, knows: knows };
+  return { workerDraw: workerDraw, plantOutput: plantOutput, draw: draw, resolve: resolve, knows: knows, TIERS: TIERS.slice(), tierOf: tierOf, priorityOrder: priorityOrder };
 });
 

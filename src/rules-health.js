@@ -21,6 +21,13 @@
     if (p.biteDays != null) { p.biteDays -= 1; if (p.biteDays <= 0) ev.push({ type: 'biteClockEnd', person: p.id }); }
     return ev;
   }
+
+  function starve(p, amount) {
+    var ev = []; if (p.alive === false) return ev;
+    p.health = Math.max(0, p.health - amount);
+    if (p.health === 0) { p.alive = false; ev.push({ type: 'death', person: p.id, cause: 'hunger' }); }
+    return ev;
+  }
   function treatAcid(p) { p.acid = false; }
   function turnChance(index) { return D.v('bite.turnChances')[index]; }
   function turnCheck(p, index, rng) { var turns = rng.next() < turnChance(index); p.biteDays = null; if (turns) { p.alive = false; p.turned = true; } return { type: turns ? 'turn' : 'survive', person: p.id }; }
@@ -36,6 +43,6 @@
   function fluBecomes() { return D.v('disease.flu').becomes; }
   function quickFixes() { return D.v('disease.quickFix').slice(); }
   function coldRule() { return Object.assign({}, D.v('disease.cold')); }
-  return { init: init, wounded: wounded, wound: wound, dayPass: dayPass, treatAcid: treatAcid, turnChance: turnChance, turnCheck: turnCheck, r0: r0, untreatedOutcome: untreatedOutcome, fluBecomes: fluBecomes, quickFixes: quickFixes, coldRule: coldRule };
+  return { init: init, wounded: wounded, wound: wound, starve: starve, dayPass: dayPass, treatAcid: treatAcid, turnChance: turnChance, turnCheck: turnCheck, r0: r0, untreatedOutcome: untreatedOutcome, fluBecomes: fluBecomes, quickFixes: quickFixes, coldRule: coldRule };
 });
 

@@ -27,17 +27,19 @@
   function avgRank(ranks) { return Math.floor(ranks.reduce(function (a, x) { return a + x; }, 0) / ranks.length); }
   function teamBonus(ranks) { return (ranks.length - 1) * D.v('formula.teamBonus')[avgRank(ranks)]; }
 
-  function chance(ranks, difficulty) {
+  function gearMult(tier) { var g = D.v('formula.gearMult'), n = D.v('armor.durabilityTiers').length, t = Math.max(1, Math.min(n, tier || 1)); return g.min + (g.max - g.min) * (t - 1) / (n - 1); }
+  function teamGearMult(tiers) { return tiers.length ? tiers.reduce(function (a, t) { return a + gearMult(t); }, 0) / tiers.length : 1; }
+  function chance(ranks, difficulty, gear) {
     if (!ranks.length) throw new Error('empty team');
     var caps = D.v('formula.caps'), diff = D.v('formula.difficulty');
     if (!(difficulty in diff)) throw new Error('unknown difficulty ' + difficulty);
     var base = D.v('formula.rankBase')[avgRank(ranks)];
-    var c = base + teamBonus(ranks) + diff[difficulty];
+    var c = (base + teamBonus(ranks) + diff[difficulty]) * (gear == null ? 1 : gear);
     return Math.max(caps.floor, Math.min(caps[difficulty], c));
   }
 
   function hurtOnFailure(ranks, rng) { if (D.v('mission.tieBreak') !== 'seededCoinFlip') throw new Error('mission.tieBreak: only the seeded coin flip is built'); var low = Math.min.apply(null, ranks), tied = []; ranks.forEach(function (r, i) { if (r === low) tied.push(i); }); return tied[rng.int(tied.length)]; }
-  function resolve(ranks, difficulty, rng) { var p = chance(ranks, difficulty), roll = rng.next() * D.v('engine.percent'), ok = roll < p; return { chance: p, roll: roll, success: ok, hurt: ok ? null : hurtOnFailure(ranks, rng) }; }
+  function resolve(ranks, difficulty, rng, gear) { var p = chance(ranks, difficulty, gear), roll = rng.next() * D.v('engine.percent'), ok = roll < p; return { chance: p, roll: roll, success: ok, hurt: ok ? null : hurtOnFailure(ranks, rng) }; }
 
   function breachSkill(b, k) { var s = D.v('civilian.breachSkill'); return s.max * (1 - Math.exp(-b / k)); }
   function breachK(rng) { var k = D.v('civilian.breachSkill').k; return k[0] + rng.next() * (k[1] - k[0]); }
@@ -52,7 +54,7 @@
   function takeFromKit(k, kind) { if (!(k[kind] > 0)) return false; k[kind]--; return true; }
   return { ammoCost: ammoCost, armorDurability: armorDurability, armorCost: armorCost, repairPerPoint: repairPerPoint, repairCost: repairCost, armorNew: armorNew, absorb: absorb,
     findChances: findChances, search: search, missionHours: missionHours, teamSizeOk: teamSizeOk, rankIndex: rankIndex, rankForXp: rankForXp, avgRank: avgRank, teamBonus: teamBonus,
-    chance: chance, hurtOnFailure: hurtOnFailure, resolve: resolve, breachSkill: breachSkill, breachK: breachK, civilianMay: civilianMay, backpackSlots: backpackSlots,
+    gearMult: gearMult, teamGearMult: teamGearMult, chance: chance, hurtOnFailure: hurtOnFailure, resolve: resolve, breachSkill: breachSkill, breachK: breachK, civilianMay: civilianMay, backpackSlots: backpackSlots,
     loadoutSlots: loadoutSlots, loadoutKinds: loadoutKinds, loadoutKindOk: loadoutKindOk, kit: kit, takeFromKit: takeFromKit };
 });
 

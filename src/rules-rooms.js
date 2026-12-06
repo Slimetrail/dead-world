@@ -1,7 +1,7 @@
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(require('./data-table.js'), require('./rules-clock.js')); else root.DWRooms = factory(root.DWData, root.DWClock); })(typeof self !== 'undefined' ? self : this, function (D, Clock) {
   'use strict';
   var COST_KEY = { 'starter': 'starterRooms', 'prison': 'prison', 'quartermaster': 'quartermaster', 'dormitory': 'dormitory', 'rec room': 'recRoom', 'training': 'training', 'fabrication': 'fabrication',
-    'biochemistry': 'biochemistry', 'torture': 'torture', 'cafeteria': 'cafeteria', 'livestock': 'livestock', 'engineering': 'engineering' };
+    'biochemistry': 'biochemistry', 'torture': 'torture', 'cafeteria': 'cafeteria', 'livestock': 'livestock', 'engineering': 'engineering', 'storage': 'storage' };
   var STARTERS = ['command center', 'medical', 'power plant', 'hydroponics', 'barracks', 'engineering', 'armory', 'storage'];
   function knowsBuild(type) { return !!COST_KEY[type]; }
   function baseCost(type) { var k = COST_KEY[type]; if (!k) throw new Error('no build cost row for ' + type); var e = D.peek('build.cost.' + k); return e.status === 'PROPOSED' ? D.proposed('build.cost.' + k) : D.v('build.cost.' + k); }

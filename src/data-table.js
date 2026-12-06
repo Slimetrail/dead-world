@@ -125,6 +125,9 @@
 
   add('storage.capacity', [200, 400, 600], 'LOCKED', 'DD L487', 8);
   add('storage.lossNoGuardPerDay', 0.05, 'LOCKED', 'DD L487', 8);
+
+  add('placeholder.build.workerHours', 32, 'PROPOSED', 'Game Math round 1 part 2 fix 4 (DESIGN): worker-hours one room or upgrade build needs (8 a day for the 4 day cap); // PLACEHOLDER: for Game Math and Dynamics Lead', 8, { label: 'PLACEHOLDER: for Game Math and Dynamics Lead', newRow: true });
+  add('placeholder.grime.cleanRoomsFull', 3, 'PROPOSED', 'Game Math round 1 part 2 fix 8 (DESIGN): one cleaner cleans the full grime.cleanPerMaintShift in this many rooms of a floor, less in more rooms (15 x min(1, 3 / rooms)); // PLACEHOLDER: for Game Math and Dynamics Lead', 7, { label: 'PLACEHOLDER: for Game Math and Dynamics Lead', newRow: true });
   add('seed.presets', [0, 0.25, 0.5, 0.75, 1], 'LOCKED', 'DD L364, L424', 4);
   add('mission.gate.plantWorkersNeeded', 1, 'LOCKED', 'DD L36; PP L764', 12, { row: 'start.emptyRestriction', note: 'one plant worker on the shift counts as online for missions; 10 power is enough, 20 is not needed' });
   add('mission.teamSize', [1, 4], 'LOCKED', 'DD L289 (draft section 9)', 9, { note: 'min and max; read by the later mission milestone' });
@@ -383,6 +386,11 @@
   add('loadout.slots2', { rifle: ['rifle'], sidearm: ['handgun', 'baton'] }, 'PROPOSED', 'owner rule: one rifle slot + one sidearm slot (handgun or baton)', 11, { row: 'loadout.slots2', label: V11, newRow: true });
 
   add('engine.salt.missions', 15485863, 'ENGINE', 'engine: separate random stream for the daily mission offers and mission rewards, so they never change the sim stream', 9, { newRow: 'v0.12.0' });
+  add('engine.salt.missionResolve', 49979687, 'ENGINE', 'engine: separate random stream for mission success rolls, so they no longer share the exile dice stream (Game Math round 1 part 3 item 2); // PLACEHOLDER: for Game Math and Dynamics Lead', 9, { newRow: 'power-fixes-r7' });
+  add('placeholder.mission.xp', { easy: 40, medium: 80, hard: 150 }, 'PROPOSED', 'Game Math round 1 part 4 item 2 (DESIGN): XP each team member gets for a mission won; // PLACEHOLDER: for Game Math and Dynamics Lead', 9, { label: 'PLACEHOLDER: for Game Math and Dynamics Lead', newRow: true });
+  add('placeholder.mission.xpFailShare', 0.5, 'PROPOSED', 'Game Math round 1 part 4 item 2 (DESIGN): a lost mission gives this share of the win XP; // PLACEHOLDER: for Game Math and Dynamics Lead', 9, { label: 'PLACEHOLDER: for Game Math and Dynamics Lead', newRow: true });
+  add('placeholder.mission.wound', { easy: 'melee', medium: 'deepCut', hard: 'gunshot' }, 'PROPOSED', 'Game Math round 1 part 4 item 1: the wound the hurt member takes on a lost mission, by difficulty (the LOCKED wound.amounts: 10, 20, 30); // PLACEHOLDER: for Game Math and Dynamics Lead', 9, { label: 'PLACEHOLDER: for Game Math and Dynamics Lead', newRow: true });
+  add('placeholder.gear.armorTier', { scrap: 2, plate: 4 }, 'PROPOSED', 'GB M4: which of the 6 armor tiers each loadout armor counts as for gearMult (scrap vest, plate vest); no armor = tier 1 = x1.00; // PLACEHOLDER: for Game Math and Dynamics Lead', 9, { label: 'PLACEHOLDER: for Game Math and Dynamics Lead', newRow: true });
   add('engine.salt.card', 32452843, 'ENGINE', 'engine: separate random stream for ID card details (age, intelligence, home state, face), so they never change the sim stream', 11, { newRow: 'v0.12.0' });
 
   var V12 = 'PROPOSED by Game Builder 2026-12-05 (v0.12.0), tunable, changeable by the designer';
@@ -409,6 +417,51 @@
   add('loadout.armorStock', { scrap: 4, plate: 2 }, 'PROPOSED', 'the designer rule: the loadout card picks armor from a shared stock; the data had none, so it is added: 4 scrap vests and 2 plate vests (kept with the weapons: in the Barracks before an Armory exists, then the Armory); one armor per person', 11, { newRow: true, label: V12 });
   add('loadout.squadSize', 4, 'LOCKED', 'the designer rule: four squad slots side by side; same as the mission team size 1 to 4 (mission.teamSize, DD L289)', 11, { newRow: 'v0.12.0: four squad slots' });
   add('loadout.anim', { phasein: { frames: 7, ms: 600 }, walk: { frames: 30, ms: 2500 }, idle: { frames: 1 } }, 'LOCKED', 'the designer rule: assigning a person plays the sealed r6 strips: phase-in (7 frames, 0.6 s), walk-up (30 frames, 2.5 s), then idle', 11, { newRow: 'v0.12.0: loadout animation' });
+
+  add('hunger.rules', {
+    max: 100, start: 100,
+    eatAtOrBelow: 25,
+    dropPerHour: 3,
+    hungryDayAtOrBelow: 25,
+    countRule: 'shortfall',
+    countExp: 0.5,
+    fedDayRelief: 0.25,
+    effectDeficitExp: 1,
+    effectsFromDay: 3,
+    healthLoss: { base: 4, perExtraDay: 2 },
+    breakLoss: { base: 3, perExtraDay: 1, maxPerDay: 5 },
+    breakRefillFedDay: 2,
+    moraleLoss: { base: 1, perExtraDay: 1, maxPerDay: 5 },
+    tyrannySteps: { base: 1, extraStepEveryDays: 2 },
+    hungryWork: 0.75,
+    tripKeepMs: 90000,
+    foodRoomOrder: ['cafeteria', 'storage', 'quartermaster', 'hydroponics', 'barracks'],
+    bedRoomOrder: ['dormitory', 'barracks']
+  }, 'TP', 'the designer rule 2026-12-06 08:06 ET fixed rules (eat at 25%, full ration back to 100, half ration up to 50, one meal a day, several hungry days cost health and morale and raise tyranny); TEAM PROPOSAL numbers: Dynamics Lead balance/r1/BALANCE-r1.md sections 1-3; tunable, changeable by the designer', 4, { newRow: '0.13.0', label: 'hunger meter and rations' });
+
+  var TDL = 'TEAM (DL r2): Dynamics Lead balance round 2, balance/r2/BALANCE-r2.md (sha 15ca29a0), Game Builder 10:34; tunable, changeable by the designer', TGM = 'TEAM (GM r2): Game Math round 2, balance/game-math/round-2 game-math-constants.js (sha 501fa3e0) and seed-saving.js; Game Builder 10:14/10:34; tunable, changeable by the designer';
+  add('storage.noRoomCap', 60, 'TP', TGM + '; GB 10:09 (start base has no storage room): loose stock cap with no Storage room; a Storage room REPLACES it with storage.capacity by tier', 8, { newRow: 'DL r2', label: 'TEAM (GM r2)' });
+  add('storage.countsSeed', true, 'TP', TGM + ': seed packets count against the storage cap; over the cap food is cut first, then seed (applyStorageCap)', 8, { newRow: 'DL r2', label: 'TEAM (GM r2)' });
+  add('storage.lossRule', 'allStockAnyUnguardedShift', 'TP', TGM + '; GB 9:33: the LOCKED 5% (storage.lossNoGuardPerDay) hits ALL stock (food, seed, materials) on any day with an unguarded shift; not scaled by the share of unguarded shifts', 8, { newRow: 'DL r2', label: 'TEAM (GM r2)' });
+  add('storage.guardRooms', ['entrance', 'armory', 'security door'], 'TP', TGM + ' (rooms.guardRooms); GB 10:34: a shift is guarded when at least 1 guard is on duty in an entrance, armory or security door', 8, { newRow: 'DL r2', label: 'TEAM (GM r2)' });
+  add('securityDoor.guardSlots', 1, 'TP', TGM + '; GB 10:14 item 6: a security door gets a guard worker slot (one guard a shift)', 13, { newRow: 'DL r2', label: 'TEAM (GM r2)' });
+  add('seed.replant', { option: 'B', share: 0.125, cycleDays: 7, startPackets: 12, startViability: 0.8, freshViability: 0.9, cureDays: 3, decayPerDayGood: 0.005, decayPerDayBad: 0.02, badStorageGrime: 50, edibleRatio: 1, blightSavesSeed: false, hybridOffTypeLoss: 0.3, rootDeathDarkHours: 12 }, 'TP', TGM + '; BALANCE-r2 section 3 (GB 9:29 calls): Option B, 12.5% of the cycle gross at each 7-day cycle start, a shortfall plants part of the bed; 12 packets at 80%; saved seed plantable after 3 days; germination -0.5%/day with a clean storage room, -2% without; seed edible 1:1; blight saves no seed; total loss or 12 dark hours forces a replant', 4, { newRow: 'DL r2', label: 'TEAM (GM r2)' });
+  add('seed.plot', { perFarmerDay: 2.5, viability: 0.95 }, 'TP', TDL + ' (section 3 choice a: 2.5 a day, the lowest option); viability 0.95 is ' + TGM, 4, { newRow: 'DL r2', label: 'TEAM (DL r2)' });
+  add('seed.finds', { chance: { easy: 0.2, medium: 0.35, hard: 0.5 }, packets: { easy: 4, medium: 8, hard: 12 }, viability: [0.5, 0.85], hybridShare: 0.5 }, 'TP', TDL + ' (section 3 choice b: keep the Game Math values x1); ' + TGM, 9, { newRow: 'DL r2', label: 'TEAM (DL r2)' });
+  add('engine.salt.seedFind', 67867967, 'ENGINE', 'engine: separate random stream for seed finds on food runs, so they never change the sim stream', 9, { newRow: 'DL r2' });
+  add('power.generatorFault', { failToRunPerHour: 0.00118, failGrimeMult: 4, repairHours: 8 }, 'TP', TGM + ' (power.failToRunPerHour, failGrimeMult, repairHours; brownoutHour): a running plant fails with chance 1 - exp(-rate x (1 + mult x grime/100)) each hour; it is down for repairHours', 3, { newRow: 'DL r2', label: 'TEAM (GM r2)' });
+  add('engine.salt.generator', 86028121, 'ENGINE', 'engine: separate random stream for generator faults, so they never change the sim stream', 3, { newRow: 'DL r2' });
+  add('power.barracksReserve', { hours: 8 }, 'TP', TDL + '; GB 10:34: in a blackout the barracks draws its normal amount from a reserve holding this many hours of its draw; empty = draws 0 and goes dark; it refills only from spare plant power. // TEAM (DL r2) placeholder', 3, { newRow: 'DL r2', label: 'TEAM (DL r2) placeholder' });
+  add('barracks.darkCost', 'OPEN: what a dark barracks costs (rest, morale): for Dynamics Lead', 'OPEN', TDL + '; GB 10:34: dark cost left as a placeholder (BALANCE-r2 section 11: not modelled)', 3, { newRow: 'DL r2', label: 'TEAM (DL r2) placeholder, INERT' });
+  add('tribunal.verdictCost', { tyranny: { kill: 2, exile: 1, imprisoned: 0, letgo: 0 }, baseMorale: { kill: -2, exile: -1, imprisoned: 0, letgo: 0 } }, 'TP', TGM + ' (tribunal.verdictTyranny, verdictBaseMorale); GB 10:34: apply the verdict costs (the LOCKED rule only says death verdicts spike tyranny and exile less, DD L132)', 13, { newRow: 'DL r2', label: 'TEAM (GM r2)' });
+  add('win.atBase', { people: 6, day: 60, refugeesCount: true }, 'TP', TDL + ' (aims: win = 6+ people at base on day 60); GB 10:34: rescued people and refugees count toward the line', 16, { newRow: 'DL r2', label: 'TEAM (DL r2)' });
+  var TDL3 = 'TEAM (DL r3): Dynamics Lead round 3 via Game Builder 10:39 ET 2026-12-06 (storage room); tunable, changeable by the designer';
+  add('build.cost.storage', 10, 'TP', TDL3 + ': building a Storage room costs 10 materials', 8, { newRow: 'DL r3', label: 'TEAM (DL r3)' });
+  add('build.storage', { digHours: 2, workerHoursPerDay: 8, days: 4 }, 'TP', TDL3 + ': a 2-hour dig, then 8 worker-hours a day for 4 days (32 worker-hours); built, it raises the cap from storage.noRoomCap 60 to storage.capacity 200', 8, { newRow: 'DL r3', label: 'TEAM (DL r3)' });
+  add('build.darkEngineering', { speed: 0.5 }, 'TP', TDL + '; GB 10:42: while the base has an Engineering room and it is dark, a builder-hour counts this much. // TEAM (DL r2) placeholder for Dynamics Lead', 8, { newRow: 'DL r2', label: 'TEAM (DL r2) placeholder' });
+  add('mission.hardFailLoss', { difficulty: 'hard', chance: 0.1 }, 'TP', TGM + ' (mission.hardFailLossChance 0.1); GB 10:42: on a lost hard mission the hurt member does not come back (dies) 10% of the time', 9, { newRow: 'DL r2', label: 'TEAM (GM r2)' });
+  add('engine.salt.missionLoss', 32452867, 'ENGINE', 'engine: separate random stream for the hard-mission loss roll, so it never changes the sim stream', 9, { newRow: 'DL r2' });
+  add('power.rotation', { litCapHours: 6 }, 'TP', TGM + ' (power.litCap 6, rollingShed); GB 10:42: inside a tier, hours lit since the last dark count up to 6 at most; past that, rooms tie and the lowest room id is cut first', 3, { newRow: 'DL r2', label: 'TEAM (GM r2)' });
   function proposed(key) { var e = peek(key); if (e.status !== 'PROPOSED') throw new Error('not a PROPOSED row: ' + key + ' (' + e.status + ')'); return e.v; }
   function keys() { return Object.keys(T); }
   return { table: T, peek: peek, v: v, proposed: proposed, keys: keys, ACTIVE_STATUS: ACTIVE_STATUS };

@@ -11,7 +11,7 @@
   function clean(room) { room.grime = clamp((room.grime || 0) - D.v('grime.cleanPerMaintShift')); return room.grime; }
 
   function shiftEnd(room, people, cleaned) { if (D.v('grime.orderInShift') !== 'netThenClamp') throw new Error('grime.orderInShift: only net-then-clamp is built');
-    room.grime = clamp((room.grime || 0) + gainFor(room.type, people) - (cleaned ? D.v('grime.cleanPerMaintShift') : 0)); return room.grime; }
+    room.grime = clamp((room.grime || 0) + gainFor(room.type, people) - (typeof cleaned === 'number' ? cleaned : cleaned ? D.v('grime.cleanPerMaintShift') : 0)); return room.grime; }
   function art(g) { var a = D.v('grime.artStates'), n = Math.floor(g); return n <= a.clean[1] ? 'clean' : n <= a.worn[1] ? 'worn' : 'filthy'; }
 
   return { gainFor: gainFor, addShift: addShift, clean: clean, shiftEnd: shiftEnd, art: art, heavy: heavy };

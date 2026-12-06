@@ -1,7 +1,7 @@
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./data-table.js'), require('./rules-clock.js'), require('./rules-actions.js'), require('./rules-power.js'), require('./rules-rooms.js'), require('./base-grid.js'), require('./rng.js'));
-  else root.DWPageBase = factory(root.DWData, root.DWClock, root.DWActions, root.DWPower, root.DWRooms, root.DWGrid, root.DWRng);
-})(typeof self !== 'undefined' ? self : this, function (D, Clock, A, PW, RM, G, Rng) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./data-table.js'), require('./rules-clock.js'), require('./rules-actions.js'), require('./rules-power.js'), require('./rules-rooms.js'), require('./base-grid.js'), require('./rng.js'), require('./rules-food.js'));
+  else root.DWPageBase = factory(root.DWData, root.DWClock, root.DWActions, root.DWPower, root.DWRooms, root.DWGrid, root.DWRng, root.DWFood);
+})(typeof self !== 'undefined' ? self : this, function (D, Clock, A, PW, RM, G, Rng, FDmod) {
   'use strict';
   function minPerTick() { return D.v('clock.gameMinPerRealSec') * D.v('clock.tickRealMs') / D.v('engine.msPerSec'); }
   function settings() {
@@ -21,7 +21,7 @@
     this.squadSize = D.v('loadout.squadSize'); this.squad = (opts.squad || []).slice(0, this.squadSize); while (this.squad.length < this.squadSize) this.squad.push(null);
     this.loadout = opts.loadout || {};
     var lo = this.loadout; Object.keys(lo).forEach(function (id) { if (lo[id] && lo[id].sidearm === 'melee') lo[id].sidearm = 'baton'; });
-    this.wave = null; this.zombies = []; this.waveCount = 0; this.stairsX = this.grid.stairsX; this._worldEv = this.world.events.length; this._gridEv = this.grid.events.length;
+    this.trips = {}; this.wave = null; this.zombies = []; this.waveCount = 0; this.stairsX = this.grid.stairsX; this._worldEv = this.world.events.length; this._gridEv = this.grid.events.length;
     if (D.v('page.waves') !== 'none') throw new Error('page.waves: only none is built (M2-Q2 A)');
     if (!opts.game) this.assignStarters();
     this._refresh();
@@ -41,9 +41,10 @@
   };
   Base.prototype.openMenu = function () { this.menuOpen = true; };
   Base.prototype.closeMenu = function () { this.menuOpen = false; };
-  Base.prototype.update = function (realMs) {
+
+  Base.prototype.update = function (realMs, speed) {
     if (this.menuOpen) { this.realAccMs = 0; return 0; }
-    this.realAccMs += Math.min(realMs, D.v('engine.msPerSec')); var n = 0, t = this.settings.tickRealMs;
+    this.realAccMs += Math.max(0, Math.min(realMs, D.v('engine.msPerSec'))) * (speed > 1 ? speed : 1); var n = 0, t = this.settings.tickRealMs;
     while (this.realAccMs >= t) { this.realAccMs -= t; this.step(); n++; }
     return n;
   };
@@ -62,11 +63,26 @@
     var done = pending.filter(function (j) { return !still[j]; }), built = w.events.slice(this._worldEv).filter(function (e) { return e.type === 'built'; });
     done.forEach(function (j, i) { if (built[i]) self.grid.finishRoom(j, built[i].room); });
     w.events.slice(this._worldEv).forEach(function (e) {
+      if (e.type === 'meal') self._startTrip(e.person, 'food');
       if (e.type === 'built') return;
       self._event('w:' + e.type, e);
     });
     this._worldEv = w.events.length;
+    this._tripsHour();
     if (Clock.isDayStart(w.hour)) this._event('day', { day: Clock.at(w.hour).day + 1, urgent: 0 });
+  };
+
+  Base.prototype.tripRoomType = function (kind, types) { return FDmod.roomFor(kind, types); };
+  Base.prototype._startTrip = function (pid, kind) {
+    var now = this.tick * this.settings.tickRealMs, old = this.trips[pid]; if (old && now - old.t0 < D.v('hunger.rules').tripKeepMs) return;
+    this.trips[pid] = { kind: kind, t0: now, plan: undefined };
+  };
+  Base.prototype._tripsHour = function () {
+    var self = this, w = this.world, at = Clock.at(w.hour), per = Clock.shiftsPerDay();
+    if (at.hourInShift === 0) w.people.forEach(function (p) {
+      if (!p.alive || p.mission || !p.work || p.work.room == null) return;
+      if (p.work.shifts.indexOf(at.shift) < 0 && p.work.shifts.indexOf((at.shift + per - 1) % per) >= 0) self._startTrip(p.id, 'sleep');
+    });
   };
   Base.prototype._pullGridEvents = function () {
     var self = this; this.grid.events.slice(this._gridEv).forEach(function (e) {
@@ -87,7 +103,7 @@
       if (p.alive && !p.passedOut && !p.mission && p.work && p.work.room != null && p.work.shifts.indexOf(sh) >= 0) at = self.rooms.filter(function (r) { return r.id === p.work.room; })[0] || null;
       if (!at) at = home; var k = used[at.id] || 0; used[at.id] = k + 1;
       var v = { id: p.id, f: at.f, x: at.x + (k % at.w), weapons: p.weapons, alive: p.alive, bitten: false, hp: p.health, room: p.work ? p.work.room : null, shiftSlot: p.work && p.work.shifts.length ? p.work.shifts[0] : null,
-        specialty: p.work && p.work.room != null ? (w.room(p.work.room) || {}).type || null : null, name: p.name, trait: p.trait, tired: p.tired, passedOut: !!p.passedOut, onShift: at !== home || (p.work && p.work.room === home.id), arrived: true };
+        specialty: p.work && p.work.room != null ? (w.room(p.work.room) || {}).type || null : null, name: p.name, trait: p.trait, tired: p.tired, hunger: p.hunger, trip: self.trips[p.id] || null, passedOut: !!p.passedOut, onShift: at !== home || (p.work && p.work.room === home.id), arrived: true };
       Object.defineProperty(v, 'armed', { enumerable: true, get: function () { return this.weapons.length > 0; } });
       return v;
     });
@@ -241,8 +257,13 @@
     var pid = this.squad[slot]; if (pid == null) return { ok: false, why: 'empty slot' };
     this.squad[slot] = null; delete this.loadout[pid]; this._event('squad-remove', { slot: slot, pid: pid }); return { ok: true, pid: pid };
   };
+
+  Base.prototype.missionWarning = function (type) { var self = this; return this.world.missionWarning(this.squadIds().map(function (i) { return self.world.person(i); }), type); };
+
+  Base.prototype.idleStaff = function () { return this.world.idleStaff(); };
   Base.prototype.sendSquad = function (type) {
     var ids = this.squadIds(); if (!ids.length) return { ok: false, why: 'the squad is empty' };
+    var self = this, tiers = D.proposed('placeholder.gear.armorTier'); ids.forEach(function (i) { var k = self.kitOf(i), q = self.world.person(i); q.gearTier = (k.armor && tiers[k.armor]) || 1; });
     var r = this.game.act('pickmission', { pids: ids, type: type }); this._refresh();
     if (r && r.ok) { var self = this; this.squad = this.squad.map(function () { return null; }); this._event('squad-sent', { pids: ids, type: type }); }
     return r;
@@ -265,6 +286,22 @@
     if (out.length) this._event('barracks-unassigned', { people: out }); this._refresh(); return out;
   };
   Base.prototype.assign = function (pid, rid, shifts) { this.game.act('assign', { pid: pid, rid: rid, shifts: shifts }); this._refresh(); return true; };
+
+  Base.prototype.hasBuilder = function () { var w = this.world, n = 0; for (var s = 0; s < Clock.shiftsPerDay(); s++) n += w.buildersOn(s).length; return n > 0; };
+  Base.prototype.freeEngineer = function () { return this.world.people.filter(function (p) { return p.alive && !p.work && !p.mission && !p.imprisoned && !p.passedOut; })[0] || null; };
+  Base.prototype.shiftEngineer = function () {
+    var w = this.world, best = null, bn = -1;
+    w.people.forEach(function (p) {
+      if (!p.alive || p.mission || p.imprisoned || p.passedOut || !p.work || p.work.room == null || p.work.build) return;
+      var rm = w.room(p.work.room); if (!rm || rm.type === 'power plant') return; var n = w.workersOn(rm, p.work.shifts[0]).length;
+      if (n > bn) { bn = n; best = p; }
+    });
+    return best;
+  };
+  Base.prototype.pickEngineer = function () { return this.freeEngineer() || this.shiftEngineer(); };
+  Base.prototype.builderShift = function (p) { var w = this.world, per = Clock.shiftsPerDay(), start = p && p.work && p.work.shifts && p.work.shifts.length ? p.work.shifts[0] : null; if (start != null) return start; var best = 0, bn = Infinity; for (var s = 0; s < per; s++) { var n = w.buildersOn(s).length; if (n < bn) { bn = n; best = s; } } return best; };
+  Base.prototype.autoBuilder = function () { var p = this.pickEngineer(); if (!p) return null; var r = this.game.act('startbuilder', { pid: p.id, shift: this.builderShift(p) }); this._refresh(); return r && r.ok ? { p: p, vacated: r.vacated } : null; };
+  Base.prototype.assignBuilder = function (pid, shifts) { var r = this.game.act('builder', { pid: pid, shifts: shifts }); this._refresh(); return r; };
   Base.prototype.unassign = function (pid) { this.game.act('unassign', { pid: pid }); this._refresh(); return true; };
   Base.prototype.upgrade = function (rid) { var r = this.game.act('upgrade', { rid: rid }); this._refresh(); return r; };
   Base.prototype.destroy = function (rid) { var r = this.game.act('destroy', { rid: rid }); if (r && r.ok) this.grid.removeRoom(rid); this._pullGridEvents(); this._refresh(); return r; };
@@ -272,9 +309,9 @@
   Base.prototype.startWave = function () { return null; };
 
   Base.prototype.power = function () {
-    var w = this.world, s = Clock.at(w.hour).shift, res = PW.resolve(w.powerRooms(s), { next: function () { return 0; } }), used = 0;
+    var w = this.world, res = w.powerState(), used = 0;
     res.rooms.forEach(function (o) { used += o.draw; });
-    return { made: res.supply, used: used, net: res.supply - used, state: res.state, rooms: res.rooms };
+    return { made: res.supply, used: used, net: res.supply - used, state: res.state, rooms: res.rooms, priority: res.priority };
   };
   Base.prototype.snapshot = function () { return { tick: this.tick, world: this.world.snapshot(), cells: this.grid.cellList(), jobs: this.grid.jobs.map(function (j) { return [j.id, j.kind, j.f, j.x, j.start]; }) }; };
 

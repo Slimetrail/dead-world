@@ -1,7 +1,7 @@
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./data-table.js'), require('./rng.js'), require('./rules-clock.js'), require('./rules-world.js'), require('./rules-tribunal.js'), require('./rules-morale.js'), require('./rules-rooms.js'), require('./rules-research.js'), require('./rules-exile.js'), require('./rules-gear.js'), require('./rules-names.js'), require('./rules-food.js'), require('./rules-mission.js'), require('./rules-staffing.js'));
-  else root.DWActions = factory(root.DWData, root.DWRng, root.DWClock, root.DWWorld, root.DWTribunal, root.DWMorale, root.DWRooms, root.DWResearch, root.DWExile, root.DWGear, root.DWNames, root.DWFood, root.DWMission, root.DWStaffing);
-})(typeof self !== 'undefined' ? self : this, function (D, Rng, Clock, WR, TR, MO, RM, RS, EX, GE, NM, FD, MI, ST) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./data-table.js'), require('./rng.js'), require('./rules-clock.js'), require('./rules-world.js'), require('./rules-tribunal.js'), require('./rules-morale.js'), require('./rules-rooms.js'), require('./rules-research.js'), require('./rules-exile.js'), require('./rules-gear.js'), require('./rules-names.js'), require('./rules-food.js'), require('./rules-mission.js'), require('./rules-staffing.js'), require('./rules-health.js'));
+  else root.DWActions = factory(root.DWData, root.DWRng, root.DWClock, root.DWWorld, root.DWTribunal, root.DWMorale, root.DWRooms, root.DWResearch, root.DWExile, root.DWGear, root.DWNames, root.DWFood, root.DWMission, root.DWStaffing, root.DWHealth);
+})(typeof self !== 'undefined' ? self : this, function (D, Rng, Clock, WR, TR, MO, RM, RS, EX, GE, NM, FD, MI, ST, HE) {
   'use strict';
   var W = WR.World;
   var SAVE_KEY = 'deadworld.save2';
@@ -22,6 +22,9 @@
     if (this.kit) { p.name = NM.generate(1, this.seed + p.id, this.people.map(function (q) { return q.name; }).filter(Boolean))[0]; p.morale = 0; p.xp = 0; p.stacks = []; p.accused = false; p.moraleCap = MO.capFor(p.trait); p.capBelow = false; p.moraleState = null; }
     return p;
   };
+
+  World2.prototype._hungerMorale = function (p, n) { p.morale -= n; };
+  World2.prototype._hungerTyranny = function (steps) { if (steps > 0) { MO.tyrannyMove(this.tyranny, 'hunger', steps); this.log({ type: 'hungerTyranny', steps: steps }); } };
   World2.prototype.person = function (id) { for (var i = 0; i < this.people.length; i++) if (this.people[i].id === id) return this.people[i]; throw new Error('no person ' + id); };
   World2.prototype.hasBuilt = function (type) { return this.rooms.some(function (r) { return r.type === type; }); };
 
@@ -32,7 +35,7 @@
   };
   World2.prototype.stepHour = function () {
     var self = this, at = Clock.at(this.hour);
-    W.prototype.stepHour.call(this);
+    W.prototype.stepHour.call(this); this._buildProgress(at.shift); this._sabotageCheck();
 
     this.rooms.forEach(function (r) { if (r.door) { var o = self.lastPower.rooms.filter(function (x) { return x.id === 'door:' + r.id; })[0]; r.door.open = !!(o && !o.powered); } });
     this._finishBuilds();
@@ -65,7 +68,10 @@
   World2.prototype.build = function (type, floor) {
     var c = this.canBuild(type); if (!c.ok) return c;
     var cost = RM.baseCost(type); if (!this._pay(cost)) return { ok: false, why: 'not enough materials' };
-    var b = { kind: 'room', type: type, floor: floor || 0, doneAt: this.hour + RM.buildHours() }; this.builds.push(b); this.log({ type: 'buildStarted', room: type, cost: cost, doneAt: b.doneAt }); return { ok: true, build: b };
+    var b = { kind: 'room', type: type, floor: floor || 0, doneAt: this.hour + RM.buildHours(), workLeft: D.proposed('placeholder.build.workerHours') };
+    if (type === 'storage') { var SB = D.v('build.storage'); b.workFrom = this.hour + SB.digHours; b.doneAt = b.workFrom + SB.days * Clock.hoursPerDay(); b.workLeft = SB.workerHoursPerDay * SB.days; }
+    this.builds.push(b);
+ this.log({ type: 'buildStarted', room: type, cost: cost, doneAt: b.doneAt }); return { ok: true, build: b };
   };
 
   World2.prototype.population = function () { return this.people.filter(function (p) { return p.alive; }).length; };
@@ -76,7 +82,7 @@
     if (this.builds.some(function (b) { return b.room === room.id; })) return { ok: false, why: 'already being built' };
     var nt = room.tier + 1; if (nt > RM.maxTier(room.type)) return { ok: false, why: 'no higher tier' };
     var cost = RM.upgradeCost(room.type, nt); if (!this._pay(cost)) return { ok: false, why: 'not enough materials' };
-    var b = { kind: 'upgrade', room: room.id, tier: nt, doneAt: this.hour + RM.buildHours() }; this.builds.push(b); this.log({ type: 'upgradeStarted', room: room.id, tier: nt, cost: cost }); return { ok: true, build: b };
+    var b = { kind: 'upgrade', room: room.id, tier: nt, doneAt: this.hour + RM.buildHours(), workLeft: D.proposed('placeholder.build.workerHours') }; this.builds.push(b); this.log({ type: 'upgradeStarted', room: room.id, tier: nt, cost: cost }); return { ok: true, build: b };
   };
   World2.prototype.destroyRoom = function (room) {
     var self = this, cost = RM.refund(RM.knowsBuild(room.type) ? RM.baseCost(room.type) : 0);
@@ -101,15 +107,47 @@
     var cost = RM.doorCost(room.type); if (!this._pay(cost)) return { ok: false, why: 'not enough materials' };
     var b = { kind: 'door', room: room.id, doneAt: this.hour + RM.doorBuildHours() }; this.builds.push(b); this.log({ type: 'doorStarted', room: room.id, cost: cost }); return { ok: true, build: b };
   };
+
+  World2.prototype.builderCount = function (shift) { return this.buildersOn(shift).length; };
+
+  World2.prototype.buildersOn = function (shift) {
+    var e = this.roomOfType('engineering'), eng = e ? this.workersOn(e, shift) : [];
+    return eng.concat(this.people.filter(function (p) { return p.alive && !p.mission && !p.passedOut && !p.imprisoned && p.work && p.work.build === true && p.work.shifts.indexOf(shift) >= 0; }));
+  };
+  World2.prototype.assignBuilder = function (p, shifts) { var per = Clock.shiftsPerDay(); if (!p || p.alive === false || p.mission || !Array.isArray(shifts) || !shifts.length || !shifts.every(function (x) { return Number.isInteger(x) && x >= 0 && x < per; })) return { ok: false, why: 'cannot build' }; p.work = { room: null, floor: null, build: true, shifts: shifts.slice() }; p.role = 'builder'; return { ok: true }; };
+
+  World2.prototype.startBuilder = function (p, shift) {
+    var per = Clock.shiftsPerDay(); if (!p || p.alive === false || p.mission || p.imprisoned || !Number.isInteger(shift) || shift < 0 || shift >= per || (p.work && p.work.build)) return { ok: false, why: 'cannot build' };
+    var self = this, old = p.work && p.work.room != null ? p.work : null;
+    if (old) { var rm = this.room(old.room); if (!this.openSlots) this.openSlots = []; old.shifts.forEach(function (sh) { self.openSlots.push({ room: old.room, shift: sh, pid: p.id, before: self.workersOn(rm || { id: old.room }, sh).length }); }); }
+    p.work = { room: null, floor: null, build: true, auto: true, shifts: [shift] }; p.role = 'builder'; this.log({ type: 'builderStarted', pid: p.id, shift: shift, from: old ? old.room : null });
+    return { ok: true, vacated: old ? old.room : null };
+  };
+
+  World2.prototype.openSlotAt = function (roomId, shift) {
+    var self = this, rm = this.room(roomId), hit = null; if (!rm || !this.openSlots) return null;
+    this.openSlots.forEach(function (o) { if (o.room === roomId && o.shift === shift && !hit && self.workersOn(rm, shift).length < o.before) hit = o; });
+    return hit;
+  };
+
+  World2.prototype.buildSpeed = function () {
+    var e = this.roomOfType('engineering'); if (!e || !this.lastPower) return 1;
+    var o = this.lastPower.rooms.filter(function (x) { return x.id === e.id; })[0]; return o && !o.powered ? D.v('build.darkEngineering').speed : 1;
+  };
+  World2.prototype._buildProgress = function (shift) {
+    var n = this.builderCount(shift), sp = this.buildSpeed(), h = this.hour;
+    this.builds.forEach(function (b) { if (typeof b.workLeft === 'number' && b.workLeft > 0 && n > 0 && !(b.workFrom >= h)) { b.workLeft -= sp; n--; } });
+  };
   World2.prototype._finishBuilds = function () {
     var self = this, keep = [];
     this.builds.forEach(function (b) {
-      if (self.hour < b.doneAt) { keep.push(b); return; }
+      if (typeof b.workLeft === 'number' ? (b.workLeft > 0 || self.hour < b.doneAt) : self.hour < b.doneAt) { keep.push(b); return; }
       if (b.kind === 'room') { var r = self.addRoom(b.type, b.floor); r.door = null; self.log({ type: 'built', room: r.id, roomType: b.type }); }
       else if (b.kind === 'upgrade') { var u = self.room(b.room); if (u) { u.tier = b.tier; self.log({ type: 'upgraded', room: u.id, tier: b.tier }); } }
       else if (b.kind === 'door') { var d = self.room(b.room); if (d) { d.door = { open: false }; self.log({ type: 'doorBuilt', room: d.id }); } }
     });
-    this.builds = keep;
+    var finished = this.builds.length > keep.length; this.builds = keep;
+    if (finished && !keep.length) this.people.forEach(function (p) { if (p.alive && p.work && p.work.build && p.work.auto) { p.work = null; p.role = 'civilian'; self.log({ type: 'builderFree', pid: p.id }); } });
   };
   World2.prototype.startCleanup = function (i) {
     var c = this.cleanups[i]; if (!c || c.state !== 'idle') return { ok: false, why: 'nothing to clean' };
@@ -133,6 +171,11 @@
     return RS.start(this.research, kind, { hours: opts.hours, lab: kind === 'biochemistry' ? D.v('research.lab').biochemistry : opts.lab });
   };
   World2.prototype.reportCapture = function () { if (!this.firstCapture) { this.firstCapture = true; this.log({ type: 'firstCapture' }); } };
+
+  World2.prototype._sabotageCheck = function () {
+    if (this.firstSabotage) return; var tab = D.proposed('break.failByTrait');
+    for (var i = 0; i < this.people.length; i++) { var p = this.people[i]; if (!p.alive || !p.softFail) continue; var row = tab[p.trait], lvl = p.hardFail ? 'hard' : 'soft'; if (row && row[lvl] === 'sabotage') { this.reportSabotage(p); return; } }
+  };
   World2.prototype.reportSabotage = function (p) { if (!this.firstSabotage) { this.firstSabotage = true; this.log({ type: 'firstSabotage', person: p && p.id }); } };
 
   World2.prototype.holdTribunal = function (accusedId, verdict, opts) {
@@ -142,8 +185,20 @@
     this.tribunalCount++; res.judges = judges;
     this.moraleBase += res.moraleDelta; this.people.forEach(function (q) { if (q.alive) q.morale += res.moraleDelta; });
     if (res.tyrannySteps) MO.tyrannyMove(this.tyranny, 'judgeOverruled', res.overruled);
-    this.log(TR.effect(p, verdict)); this.log({ type: 'tribunal', person: accusedId, verdict: verdict, moraleDelta: res.moraleDelta, overruled: res.overruled, judges: judges });
+    this.log(TR.effect(p, verdict)); this._applyVerdict(p, verdict); this.log({ type: 'tribunal', person: accusedId, verdict: verdict, moraleDelta: res.moraleDelta, overruled: res.overruled, judges: judges });
     return { ok: true, result: res };
+  };
+
+  World2.prototype._applyVerdict = function (p, verdict) {
+    if (!p || p.alive === false) return;
+    if (verdict === 'kill') { p.alive = false; p.killedByTribunal = true; this.unassign(p); this.log({ type: 'death', person: p.id, cause: 'tribunal' }); }
+    else if (verdict === 'exile') { this.unassign(p); this.exilePerson(p, false); }
+    else if (verdict === 'imprisoned') { this.unassign(p); p.imprisoned = true; p.accused = false; }
+
+    var vc = D.v('tribunal.verdictCost'), ty = vc.tyranny[verdict] || 0, bm = vc.baseMorale[verdict] || 0;
+    if (ty) { this.tyranny.steps += ty; this.tyranny.log.push({ mover: 'verdict:' + verdict, amount: ty }); }
+    if (bm) { this.moraleBase += bm; this.people.forEach(function (q) { if (q.alive) q.morale += bm; }); }
+    if (ty || bm) this.log({ type: 'verdictCost', verdict: verdict, tyranny: ty, baseMorale: bm });
   };
 
   World2.prototype.prisonerToZombie = function (p) {
@@ -174,9 +229,15 @@
   World2.prototype.sendTeam = function (people, distance, difficulty) {
     if (!GE.teamSizeOk(people.length)) return { ok: false, why: 'team size' };
     if (people.some(function (p) { return !p.alive || p.mission; })) return { ok: false, why: 'someone is not available' };
-    var hours = GE.missionHours(distance); if (!this.sendOnMission(people, hours)) return { ok: false, why: 'plant offline on this shift' };
+    var hours = GE.missionHours(distance), warning = this.missionPowerWarning(people, hours);
+    if (!this.sendOnMission(people, hours)) return { ok: false, why: 'plant offline on this shift' };
     this.missions.push({ id: ++this.missionCount, people: people.map(function (p) { return p.id; }), until: this.hour + hours, difficulty: difficulty, resolved: false });
-    return { ok: true, until: this.hour + hours };
+    return { ok: true, until: this.hour + hours, warning: warning };
+  };
+
+  World2.prototype.missionWarning = function (people, type) {
+    if (MI.types().indexOf(type) < 0 || !people.length) return null;
+    return this.missionPowerWarning(people, GE.missionHours(MI.distanceFor(this.missionOffers().byType[type])));
   };
 
   World2.prototype.dayNow = function () { return Math.floor(this.hour / Clock.hoursPerDay()); };
@@ -188,24 +249,55 @@
   World2.prototype.sendMission = function (people, type) {
     if (MI.types().indexOf(type) < 0) return { ok: false, why: 'no such mission type' };
     var o = this.missionOffers(), diff = o.byType[type], r = this.sendTeam(people, MI.distanceFor(diff), diff); if (!r.ok) return r;
-    var m = this.missions[this.missions.length - 1]; m.type = type; m.day = o.day; return { ok: true, until: r.until, type: type, difficulty: diff, distance: MI.distanceFor(diff) };
+    var m = this.missions[this.missions.length - 1]; m.type = type; m.day = o.day; return { ok: true, until: r.until, type: type, difficulty: diff, distance: MI.distanceFor(diff), warning: r.warning };
   };
   World2.prototype._payMission = function (m) {
     var rw = MI.reward(m.type, m.difficulty), self = this; m.reward = rw;
     if (m.type === 'resource') this.materials += rw.amount;
-    else if (m.type === 'food') this.food += rw.amount;
-    else { var rng = Rng.make(this.seed + D.v('engine.salt.missions') + m.id), traits = Object.keys(D.v('break.startByTrait')); m.rescued = []; for (var i = 0; i < rw.amount; i++) m.rescued.push(self.addPerson(traits[rng.int(traits.length)]).id); }
+    else if (m.type === 'food') {
+      this.food += rw.amount;
+
+      var F = D.v('seed.finds'), fr = Rng.make(this.seed + D.v('engine.salt.seedFind') + m.id);
+      if (fr.next() < F.chance[m.difficulty]) { var fv = F.viability[0] + fr.next() * (F.viability[1] - F.viability[0]), fp = F.packets[m.difficulty]; this._poolSeed(fp, fv, F.hybridShare); m.seedFound = fp; this.log({ type: 'seedFound', mission: m.id, packets: fp, viability: fv }); }
+    }
+    else { var rng = Rng.make(this.seed + D.v('engine.salt.missions') + m.id), traits = Object.keys(D.v('break.startByTrait')); m.rescued = []; for (var i = 0; i < rw.amount; i++) { var np = self.addPerson(traits[rng.int(traits.length)]); np.rescued = true; m.rescued.push(np.id); } }
     this.log({ type: 'missionReward', mission: m.id, kind: rw.kind, amount: rw.amount });
   };
   World2.prototype._returnMissions = function () {
     var self = this; W.prototype._returnMissions.call(this);
     this.missions.forEach(function (m) {
       if (m.resolved || self.hour < m.until) return; m.resolved = true;
-      var team = m.people.map(function (id) { return self.person(id); }), ranks = team.map(function (p) { return self.rankOf(p); });
-      var r = GE.resolve(ranks, m.difficulty, Rng.make(self.seed + D.v('engine.salt.exile') + m.id));
+
+      var all = m.people.map(function (id) { return self.person(id); }), team = all.filter(function (p) { return p.alive !== false; }), ranks = team.map(function (p) { return self.rankOf(p); });
+      if (!team.length) { m.result = { chance: 0, roll: null, success: false, hurt: null }; self.log({ type: 'missionResult', mission: m.id, chance: 0, success: false, hurt: null, noSurvivors: true }); return; }
+
+      var r = GE.resolve(ranks, m.difficulty, Rng.make(self.seed + D.v('engine.salt.missionResolve') + m.id), GE.teamGearMult(team.map(function (p) { return p.gearTier || 1; })));
       m.result = r; self.log({ type: 'missionResult', mission: m.id, chance: r.chance, success: r.success, hurt: r.hurt == null ? null : team[r.hurt].id });
+      self._missionAftermath(m, team, r);
       if (m.type && r.success) self._payMission(m);
     });
+  };
+
+  World2.prototype._missionAftermath = function (m, team, r) {
+    var self = this, xp = D.proposed('placeholder.mission.xp')[m.difficulty], share = r.success ? 1 : D.proposed('placeholder.mission.xpFailShare');
+    if (xp != null) team.forEach(function (p) { if (!p.alive) return; var a = xp * share; p.xp = (p.xp || 0) + a; self.log({ type: 'xp', person: p.id, amount: a, mission: m.id }); });
+    if (!r.success && r.hurt != null) { var h = team[r.hurt], kind = D.proposed('placeholder.mission.wound')[m.difficulty]; if (h && h.alive && kind) { self.log({ type: 'missionWound', person: h.id, wound: kind, mission: m.id }); self.logAll(HE.wound(h, kind)); }
+
+      var HL = D.v('mission.hardFailLoss'); if (h && h.alive && m.difficulty === HL.difficulty && Rng.make(self.seed + D.v('engine.salt.missionLoss') + m.id).next() < HL.chance) { h.alive = false; self.unassign(h); self.log({ type: 'death', person: h.id, cause: 'missionLost', mission: m.id }); } }
+  };
+
+  World2.prototype.atBase = function () { var W8 = D.v('win.atBase'); return this.people.filter(function (p) { return p.alive && !p.exiled && !p.mission && (W8.refugeesCount || !p.rescued); }).length; };
+  World2.prototype.winCheck = function () { var W8 = D.v('win.atBase'), day = Clock.at(this.hour).day + 1, n = this.atBase(); return { day: day, atBase: n, needPeople: W8.people, needDay: W8.day, won: day >= W8.day && n >= W8.people }; };
+
+  World2.prototype.assignDoorGuard = function (p, roomId, shifts) {
+    var r = this.room(roomId); if (!r || !r.door) return { ok: false, why: 'no security door on that room' };
+    var self = this, full = shifts.some(function (s) { return self.doorGuardsOn(r, s).length >= D.v('securityDoor.guardSlots'); }); if (full) return { ok: false, why: 'the door guard slot is taken' };
+    p.work = { room: null, floor: null, door: roomId, shifts: shifts.slice() }; p.role = 'guard'; return { ok: true };
+  };
+  World2.prototype.doorGuardsOn = function (r, s) { return this.people.filter(function (p) { return p.alive && !p.mission && !p.passedOut && !p.imprisoned && p.work && p.work.door === r.id && p.work.shifts.indexOf(s) >= 0; }).slice(0, D.v('securityDoor.guardSlots')); };
+  World2.prototype._coverHour = function (at, pr) {
+    W.prototype._coverHour.call(this, at, pr); var self = this;
+    if (D.v('storage.guardRooms').indexOf('security door') >= 0 && this.rooms.some(function (r) { return r.door && self.doorGuardsOn(r, at.shift).length > 0; })) this.guardShifts[at.shift] = true;
   };
   World2.prototype.snapshot = function () {
     var s = W.prototype.snapshot.call(this), self = this;
@@ -226,7 +318,8 @@
     rename: function (w, a) { return w.rename(w.person(a.pid), a.name); }, tribunal: function (w, a) { return w.holdTribunal(a.pid, a.verdict, { judgeVotes: a.judgeVotes, skipJudges: a.skip }); },
     exile: function (w, a) { return w.exilePerson(w.person(a.pid), a.self); }, real: function (w, a) { w.advanceReal(a.ms, a.open); }, wave: function (w) { return w.zombieWave(); },
     admit: function (w, a) { return w.admit(w.person(a.pid), w.room(a.rid)); }, discharge: function (w, a) { return w.discharge(w.person(a.pid)); },
-    capture: function (w) { w.reportCapture(); }, testzombie: function (w, a) { return w.prisonerToZombie(w.person(a.pid)); }, sabotage: function (w, a) { w.reportSabotage(a.pid ? w.person(a.pid) : null); }
+    capture: function (w) { w.reportCapture(); }, testzombie: function (w, a) { return w.prisonerToZombie(w.person(a.pid)); }, sabotage: function (w, a) { w.reportSabotage(a.pid ? w.person(a.pid) : null); },
+    eatseed: function (w, a) { return w.eatSeed(a.n); }, seedplot: function (w, a) { return w.setSeedPlot(w.person(a.pid), a.on); }, builder: function (w, a) { return w.assignBuilder(w.person(a.pid), a.shifts); }, startbuilder: function (w, a) { return w.startBuilder(w.person(a.pid), a.shift); }, doorguard: function (w, a) { return w.assignDoorGuard(w.person(a.pid), a.rid, a.shifts); }
   };
   Game.prototype.act = function (name, args) {
     if (!ACTS[name]) throw new Error('unknown act ' + name);
@@ -243,7 +336,9 @@
     var st = JSON.parse(JSON.stringify(state)), w = new World2({ seed: st.seed, rooms: [], people: 0 });
     Object.keys(w).forEach(function (k) { if (k !== 'rng' && !(k in st)) delete w[k]; });
     Object.keys(st).forEach(function (k) { if (k !== 'rngState') w[k] = st[k]; });
-    w.rng = Rng.make(st.seed); w.rng.setState(st.rngState); return w;
+    w.rng = Rng.make(st.seed); w.rng.setState(st.rngState);
+    w.people.forEach(function (p) { FD.hungerEnsure(p); }); if (typeof w.dayShort !== 'number') w.dayShort = 0;
+    return w;
   };
   function saveError(why) { return new Error('save refused: ' + why); }
   function validateState(st) {

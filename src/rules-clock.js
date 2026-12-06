@@ -17,6 +17,13 @@
 
   function realSecPerGameHour() { return SEC_PER_MIN / D.v('clock.gameMinPerRealSec'); }
   function realMinPerDay() { return hoursPerDay() * realSecPerGameHour() / SEC_PER_MIN; }
-  return { repickHours: repickHours, shiftsPerDay: shiftsPerDay, hoursPerShift: hoursPerShift, hoursPerDay: hoursPerDay, shiftsPerWeek: shiftsPerWeek, at: at, isShiftStart: isShiftStart, isDayStart: isDayStart, realSecPerGameHour: realSecPerGameHour, realMinPerDay: realMinPerDay };
+
+  var TEST_SPEED_MIN = 1, TEST_SPEED_MAX = 60;
+  function speedFromSearch(search, isPublic) {
+    if (isPublic) return TEST_SPEED_MIN;
+    var m = /(?:^|[?&])speed=([^&#]*)/.exec(String(search || '')); if (!m || !/^\d+$/.test(m[1])) return TEST_SPEED_MIN;
+    var n = Number(m[1]); return n >= TEST_SPEED_MIN && n <= TEST_SPEED_MAX ? n : TEST_SPEED_MIN;
+  }
+  return { speedFromSearch: speedFromSearch, TEST_SPEED_MIN: TEST_SPEED_MIN, TEST_SPEED_MAX: TEST_SPEED_MAX, repickHours: repickHours, shiftsPerDay: shiftsPerDay, hoursPerShift: hoursPerShift, hoursPerDay: hoursPerDay, shiftsPerWeek: shiftsPerWeek, at: at, isShiftStart: isShiftStart, isDayStart: isDayStart, realSecPerGameHour: realSecPerGameHour, realMinPerDay: realMinPerDay };
 });
 
