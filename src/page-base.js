@@ -271,7 +271,7 @@
     return r;
   };
   Base.prototype.rename = function (pid, name) { var r = this.game.act('rename', { pid: pid, name: name }); this._refresh(); return r; };
-  Base.prototype.placeStairs = function (f, x) { var j = this.grid.placeStairs(f, x); this._pullGridEvents(); return j; };
+  Base.prototype.placeStairs = function (f, x) { if (!(f > 0)) { this.lastWhy = 'no stairs on the surface'; return null; } var j = this.grid.placeStairs(f, x); this._pullGridEvents(); if (j) this.lastWhy = null; return j; };
 
   Base.prototype.staffRoom = function (room, n) {
     var w = this.world, self = this; if (!room || !room.world) throw new Error('not a rules room');

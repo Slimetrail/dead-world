@@ -290,8 +290,10 @@
   World2.prototype.winCheck = function () { var W8 = D.v('win.atBase'), day = Clock.at(this.hour).day + 1, n = this.atBase(); return { day: day, atBase: n, needPeople: W8.people, needDay: W8.day, won: day >= W8.day && n >= W8.people }; };
 
   World2.prototype.assignDoorGuard = function (p, roomId, shifts) {
+    var per = Clock.shiftsPerDay(); if (!p || p.alive === false || p.mission || p.imprisoned || !Array.isArray(shifts) || !shifts.length || !shifts.every(function (x) { return Number.isInteger(x) && x >= 0 && x < per; })) return { ok: false, why: 'cannot guard' };
     var r = this.room(roomId); if (!r || !r.door) return { ok: false, why: 'no security door on that room' };
-    var self = this, full = shifts.some(function (s) { return self.doorGuardsOn(r, s).length >= D.v('securityDoor.guardSlots'); }); if (full) return { ok: false, why: 'the door guard slot is taken' };
+    var self = this, held = function (s) { return self.people.filter(function (q) { return q !== p && q.alive && q.work && q.work.door === r.id && q.work.shifts.indexOf(s) >= 0; }).length; };
+    var full = shifts.some(function (s) { return held(s) >= D.v('securityDoor.guardSlots'); }); if (full) return { ok: false, why: 'the door guard slot is taken' };
     p.work = { room: null, floor: null, door: roomId, shifts: shifts.slice() }; p.role = 'guard'; return { ok: true };
   };
   World2.prototype.doorGuardsOn = function (r, s) { return this.people.filter(function (p) { return p.alive && !p.mission && !p.passedOut && !p.imprisoned && p.work && p.work.door === r.id && p.work.shifts.indexOf(s) >= 0; }).slice(0, D.v('securityDoor.guardSlots')); };

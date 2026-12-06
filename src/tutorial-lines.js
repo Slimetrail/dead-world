@@ -16,7 +16,7 @@
   settings: { title: 'Settings', soundOn: 'Sound: On', soundOff: 'Sound: Off', replay: 'Replay tutorial', layoutClassic: 'Layout: Classic', layoutCompact: 'Layout: Compact' },
   credits: { counter: 'Menu in', columnsFrom: 8  , title: 'Credits', lines: ['Game: Slimetrail production', 'Music: Slimetrail production', 'Art: Slimetrail production', 'Design: Slimetrail production'],
     faith: 'Be the salt and the light, Matthew 5:13-16' },
-  hudText: { materials: 'Materials {n}' },
+  hudText: { materials: 'Materials {n}', pause: 'Pause', resume: 'Resume' },
   room: { workers: 'Workers', addWorker: 'Add worker', noFree: 'No free survivors.', close: 'Close', building: 'Being built' },
 
   picker: { title: 'What will this room be?', cancel: 'Cancel', none: 'Nothing new yet. More rooms open as the base grows.', cost: '{room} ({n})' },

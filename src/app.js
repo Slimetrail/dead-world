@@ -216,6 +216,7 @@
     setText(elMat, PD.fill(L.hudText.materials, { n: base.world.materials }));
     if (elMenuBtn) elMenuBtn.classList.toggle('mode', !!mode);
     setText(elClock, ct + (base.menuOpen ? '  [PAUSED: menu]' : clockHeld() ? '  [PAUSED]' : ''));
+    pauseLabel();
     if (elStatus && window.DWDevHud)
       setText(elStatus, window.DWDevHud.status({ base: base, levelName: T.levelName(base.lowestLevel()), nChunk: caches[zoomI].loaded.size, mb: textureBytesAll() / 1048576, dpr: view.dpr }));
   }
@@ -276,7 +277,9 @@
   }
 
   var menu = document.getElementById('menu');
-  function setMenu(open) { if (open) base.openMenu(); else base.closeMenu(); menu.classList.toggle('open', open); }
+
+  function pauseLabel() { var b = document.getElementById('bMenu'); if (b) setText(b, base.menuOpen ? L.hudText.resume : L.hudText.pause); }
+  function setMenu(open) { if (open) base.openMenu(); else base.closeMenu(); menu.classList.toggle('open', open); pauseLabel(); }
   document.getElementById('bMenu').onclick = function () { setMenu(!base.menuOpen); };
   document.getElementById('bClose').onclick = function () { setMenu(false); };
   var tbl = document.getElementById('settings');
@@ -530,7 +533,7 @@
     var busy = base.jobs.some(function (j) { return j.f === f && x >= j.x && x < j.x + j.w; });
     if (base.needsClear(f, x) && !busy) o.push('clear');
     if (base.canPlaceRoom(f, x, NEW_W) && base.footprintClear(f, x, NEW_W)) o.push('room');
-    if (base.cell(f, x).t === 'open' && !base.needsClear(f, x) && !base.jobs.some(function (j) { return j.f === f && x >= j.x && x < j.x + j.w; })) o.push('stairs');
+    if (f > 0 && base.cell(f, x).t === 'open' && !base.needsClear(f, x) &&     !base.jobs.some(function (j) { return j.f === f && x >= j.x && x < j.x + j.w; })) o.push('stairs');
     return o;
   }
   function openOffer(f, x) {
