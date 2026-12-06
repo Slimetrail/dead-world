@@ -89,7 +89,7 @@
 
   var boxKey = '';
   function obstacles(ring) {
-    var out = [], ids = ['top', 'roomPanel', 'roomPicker', 'cellOffer', 'loadoutPanel', 'idCard', 'missionCard', 'gameMenu', 'waveSign', 'hud'];
+    var out = [], ids = ['top', 'roomPanel', 'roomPicker', 'cellOffer', 'loadoutPanel', 'idCard', 'missionCard', 'gameMenu', 'waveSign', 'hud', 'warnBar', 'buildMsg'];
     ids.forEach(function (id) { var e = $(id); if (!e) return; var cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return; var r = e.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, id: id }); });
     if (ring) out.push({ left: ring.left - 8, top: ring.top - 8, right: ring.left + ring.width + 8, bottom: ring.top + ring.height + 8, id: 'target' });
     return out;
@@ -148,7 +148,7 @@
       if (!A.gameActive) { if (A.hasSave()) A.continueGame(); else A.newGame(); }
       startTutorial('replay');
     };
-    $('bMain').onclick = function () { if (st === 'play') openMenu(); };
+    $('bMain').onclick = function () { if (st === 'play') { if (window.DWApp && window.DWApp.saveGame) window.DWApp.saveGame(); openMenu(); } };
     $('tutSkip').onclick = function () { endTutorial('skipped'); };
     $('tcPlay').onclick = function () { show('tutChoice', false); startTutorial('new game'); };
     $('tcSkip').onclick = function () { try { localStorage.setItem('deadworld.tutSkipped', '1'); localStorage.setItem('deadworld.tutDone', '1'); } catch (e) {} note('tutorial-skip-saved'); play(); };

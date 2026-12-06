@@ -251,8 +251,13 @@
   if (buildMsg) buildMsg.addEventListener('click', function () { buildMsg.classList.remove('open'); });
 
   function whyLine(why) { if (why === NO_ENGINEER) return L.build.noEngineer; if (why && typeof why === 'string') return why.charAt(0).toUpperCase() + why.slice(1); return (L.modeHints && L.modeHints.bad) || ''; }
-  function refused(a) { var why = a && a.why !== undefined ? a.why : base.lastWhy; showBuildMsg(whyLine(why)); }
-  function showBuildMsg(text) { if (!buildMsg) return; buildMsg.textContent = text; buildMsg.classList.add('open'); buildUntil = baseMs() + 6000; emit('buildLine', { text: text }); }
+  function refused(a) { var why = a && a.why !== undefined ? a.why : base.lastWhy; showBuildMsg(whyLine(why)); buildRefused = true; }
+
+  var buildRefused = false, PLACE_KINDS = { dig: 1, room: 1, stairs: 1, clear: 1 };
+  function clearRefused() { if (buildMsg && buildRefused) buildMsg.classList.remove('open'); buildRefused = false; }
+
+  function liftTurn() { var t = document.getElementById('turnPhone'); if (!t) return; if (window.innerHeight <= window.innerWidth) { if (t.style.bottom) t.style.bottom = ''; return; } var top = window.innerHeight; [warnBar, buildMsg].forEach(function (e) { if (e && e.classList.contains('open')) { var r = e.getBoundingClientRect(); if (r.height > 0) top = Math.min(top, r.top); } }); var b = top < window.innerHeight ? Math.round(window.innerHeight - top + 6) + 'px' : ''; if (t.style.bottom !== b) t.style.bottom = b; }
+  function showBuildMsg(text) { if (!buildMsg) return; buildRefused = false; buildMsg.textContent = text; buildMsg.classList.add('open'); buildUntil = baseMs() + 6000; emit('buildLine', { text: text }); }
   function warnFrame() {
     if (buildMsg && buildMsg.classList.contains('open') && baseMs() > buildUntil) buildMsg.classList.remove('open');
     if (!warnBar) return; var log = base.log;
@@ -261,6 +266,7 @@
     var sf = base.seedFillingWarn ? base.seedFillingWarn() : false;
     if (sf && !seedWarned) { seedWarned = true; warnBar.textContent = (L.warn && L.warn.seedFilling) || ''; warnBar.classList.add('open'); warnUntil = baseMs() + WARN_HOLD_MS; emit('seedWarning', {}); } else if (!sf) seedWarned = false;
     if (warnBar.classList.contains('open') && baseMs() > warnUntil) warnBar.classList.remove('open');
+    liftTurn();
   }
   function tickerFrame() {
     warnFrame(); ticker.consume(base);
@@ -282,9 +288,10 @@
   function setMenu(open) { if (open) base.openMenu(); else base.closeMenu(); menu.classList.toggle('open', open); pauseLabel(); }
   document.getElementById('bMenu').onclick = function () { setMenu(!base.menuOpen); };
   document.getElementById('bClose').onclick = function () { setMenu(false); };
+  setText(document.getElementById('pauseTitle'), L.hudText.paused); setText(document.getElementById('bClose'), L.hudText.resume);
   var tbl = document.getElementById('settings');
 
-  DT.keys().filter(function (k) { return /^(clock|shift|grid|ticker|camera|page)\./.test(k); }).forEach(function (k) { var e = DT.peek(k), tr = document.createElement('tr'); [k, JSON.stringify(e.v), e.status + ': ' + e.src].forEach(function (t) { var td = document.createElement('td'); td.textContent = t; tr.appendChild(td); }); tbl.appendChild(tr); });
+  if (tbl) DT.keys().filter(function (k) { return /^(clock|shift|grid|ticker|camera|page)\./.test(k); }).forEach(function (k) { var e = DT.peek(k), tr = document.createElement('tr'); [k, JSON.stringify(e.v), e.status + ': ' + e.src].forEach(function (t) { var td = document.createElement('td'); td.textContent = t; tr.appendChild(td); }); tbl.appendChild(tr); });
   function devWave() { return null; }
   if (window.DWDevHud) window.DWDevHud.wire(devWave);
 
@@ -330,7 +337,7 @@
   }
   function doAct(a) {
     var res = applyAct(base, a);
-    if (res) { a.t = base.tick; acts.push(a); saveGame(); emit(a.k, a); }
+    if (res) { a.t = base.tick; acts.push(a); if (PLACE_KINDS[a.k]) clearRefused(); saveGame(); emit(a.k, a); }
     return res;
   }
 
@@ -343,7 +350,9 @@
   }
   function loadSave() { try { var t = localStorage.getItem(SAVE_KEY); if (!t) return null; S.Base.load(t); return t; } catch (e) { return null; } }
   function oldSaveNotice() { try { return localStorage.getItem(OLD_SAVE_KEY) !== null && !loadSave(); } catch (e) { return false; } }
-  function resetView() { fly = null; flyHome = null; focusRoom = null; flyK = 1; stopI = CAM.defaultIndex(); zoomI = stopNative(stopI); var k0 = fitCam(zoomI);   cam.x = k0.x; cam.y = k0.y; showZoomLabel(); confirmer.reset(); setMode(null); closeRoomPanel(); closeOffer(); closeLoadout(); setGameMenu(false); }
+  function resetView() { fly = null; flyHome = null; focusRoom = null; flyK = 1; stopI = CAM.defaultIndex(); zoomI = stopNative(stopI); var k0 = fitCam(zoomI);   cam.x = k0.x; cam.y = k0.y; showZoomLabel(); confirmer.reset(); setMode(null); closeRoomPanel(); closeOffer(); closeLoadout(); setGameMenu(false);
+
+    closePicker(); closeupDown(); if (window.DWRoomArtR4) DWRoomArtR4.focus = null; setMenu(false); }
   function newGame() { demo = false; setBase(new S.Base({ seed: +(qs.get('seed') || 1) })); acts = []; gameActive = true; resetView(); saveGame(); draw(); }
   function continueGame() {
     var sv = loadSave(); if (!sv) return { ok: false };
@@ -364,6 +373,8 @@
 
   var confirmer = new GZ.Confirmer();
   function setMode(m) {
+
+    if (m && (cuCovers() || focusRoom || rpRoom || loadoutOpen())) { closeRoomPanel(); closeLoadout(); flyBack(); }
     mode = m; confirmer.reset(); if (m) closeOffer();
     document.querySelectorAll('button[data-mode]').forEach(function (o) { o.classList.toggle('on', o.dataset.mode === mode); });
     emit('mode', mode); draw();
