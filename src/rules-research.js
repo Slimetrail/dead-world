@@ -3,6 +3,7 @@
   function init() { return { active: [], done: {}, nextId: 1 }; }
   function ruledHours(kind) {
     if (kind === 'securityDoor') return D.proposed('securityDoor.time.research') * Clock.hoursPerDay();
+    if (kind === 'roomUpgrade') return D.proposed('upgrade.research').days * Clock.hoursPerDay();
     return null;
   }
   function start(rs, kind, opts) {

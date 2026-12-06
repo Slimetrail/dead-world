@@ -4,7 +4,14 @@
   var skip = qs.get('skipstart') === '1';
   var A = { ctx: null, state: 'none', error: null, unlockedBy: null, soundOn: true };
   try { A.soundOn = localStorage.getItem('deadworld.sound') !== 'off'; } catch (e) {}
+
+  function onReal(e) {
+    if (!e.isTrusted) return;
+    try { if (A.soundOn && A.ctx && A.ctx.state !== 'running') { var r = A.ctx.resume(); A.state = A.ctx.state; if (r && r.then) r.then(function () { A.state = A.ctx.state; }, function (err) { A.state = 'blocked'; A.error = String(err); }); } } catch (err) { A.state = 'blocked'; A.error = String(err); }
+    try { var S = window.SlimeSplash, au = S && S.audio && S.audio(); if (A.soundOn && au && au.paused && !au.ended && S.state && S.state() !== 'done' && !A.logoRetried) { A.logoRetried = true; var q = au.play(); if (q && q.catch) q.catch(function () {}); } } catch (err) {}
+  }
   function unlock(e) {
+    onReal(e);
     if (A.ctx) return;
     try {
       var AC = window.AudioContext || window.webkitAudioContext;

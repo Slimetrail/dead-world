@@ -24,6 +24,7 @@
   #topRow #ticker { flex: 1 1 auto; min-width: 0; }
   #menuBtn { flex: 0 0 auto; max-width: 96px; min-height: 48px; min-width: 48px; background: #151515; color: #cfcfcf; border: 0; border-left: 1px solid #444; border-bottom: 1px solid #444; font: 11px/1.25 monospace; padding: 0 6px; display: flex; align-items: center; gap: 5px; text-align: left; }
   #menuClock { white-space: pre-line; }
+  #matBox { flex: 0 0 auto; display: flex; align-items: center; padding: 0 8px; background: #151515; border-bottom: 1px solid #444; border-left: 1px solid #444; color: #ffd27a; font: 600 12px/1.25 monospace; white-space: nowrap; }
   #menuBtn.mode { color: #ffd27a; } #menuIcon { font-size: 16px; }
   #gameMenu { position: fixed; right: 0; top: 30px; width: min(340px, 100vw); box-sizing: border-box; z-index: 7; display: none; background: #333; border: 1px solid #777; border-top: 0; padding: 8px; max-height: 80vh; overflow: auto; }
   #gameMenu.open { display: block; }
@@ -86,7 +87,7 @@
   #roomPicker.open, #teamPanel.open, #cellOffer.open { display: block; }
   #tutorial { position: fixed; inset: 0; z-index: 9; display: none; pointer-events: none; }
   #tutorial.open { display: block; }
-  #tutBox { position: absolute; left: 8px; right: 8px; bottom: 150px; pointer-events: none; background: rgba(10,12,16,.92); color: #fff; border: 2px solid #ffd84a; border-radius: 10px; padding: 10px 12px; font: 600 19px/1.3 system-ui, sans-serif; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #tutBox { position: absolute; left: 8px; right: 8px; bottom: 8px; pointer-events: none; background: rgba(10,12,16,.92); color: #fff; border: 2px solid #ffd84a; border-radius: 10px; padding: 10px 12px; font: 600 19px/1.3 system-ui, sans-serif; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   #tutBox.top { bottom: auto; top: 120px; }
   #tutBox button { pointer-events: auto; min-height: 48px; min-width: 48px; font: 600 17px system-ui, sans-serif; padding: 0 14px; border-radius: 6px; border: 1px solid #aaa; background: #333; color: #fff; }
   #tutLine { flex: 1 1 200px; }
@@ -140,7 +141,7 @@
   #roomPanel.open.placed, #roomPanel.placed { max-height: var(--rp-h, var(--panel-max, 38vh)) !important; }
   #roomPanel #rpBody { overflow: auto; min-height: 0; }
   #roomPanel.placed { margin-top: 0 !important; }
-  #roomPanel.open.placed.picking { max-height: calc(100vh - var(--top-b, 56px) - 12px) !important; }
+  #roomPanel.open.placed.picking { max-height: var(--rp-h, calc(100vh - var(--top-b, 56px) - 12px)) !important; }
   #roomPanel, #roomPicker, #teamPanel, #cellOffer, #loadoutPanel { text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000; }
   .pickRow { flex: 1 0 100%; border: 1px dashed rgba(255, 255, 255, .6); padding: 4px 6px; } .pickRow b { display: block; font-size: 17px; }
   #roomPanel #rpBody { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
@@ -159,6 +160,59 @@
   #loList { flex: 1 1 32%; overflow: auto; display: flex; flex-direction: column; gap: 6px; } #loList button { text-align: left; padding: 0 10px; font-size: 15px; }
   #loView { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: center; overflow: hidden; } #loImg { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
   #loSlots { flex: 1 1 30%; overflow: auto; display: flex; flex-direction: column; gap: 6px; } #loSlots b { font-size: 16px; } #loSlots button { padding: 0 10px; font-size: 16px; } #loMsg { color: #ffd27a; min-height: 20px; }
+  #rpHead #rpReadouts { flex: 1 1 auto; order: 0; justify-content: flex-start; min-width: 0; margin: 0 8px; } #roomPanel #rpHead #rpBack { order: 1; } #roomPanel #rpHead #rpClose { order: 2; } #rpTabs button { margin-top: 0 !important; }
+  #rpTabs, #rpView { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+  #rpTabs button, #rpView > button { flex: 1 1 0; min-width: 96px; margin: 0 !important; padding: 0 8px !important; }
+  #roomPanel.intab #rpJob, #roomPanel.intab #rpWorkers, #roomPanel.intab #rpPower, #roomPanel.intab #rpReadouts { display: none; }
+  #rpView .shiftRow { flex: 1 1 260px; }
+  #rpView .whoRow { flex: 1 0 100%; display: flex; gap: 6px; } #rpView .whoRow button { margin: 0 !important; } #rpView .whoRow button:first-child { flex: 1 1 auto; text-align: left; }
+  .resCard { flex: 1 0 100%; border: 1px dashed rgba(255, 255, 255, .6); padding: 4px 8px; } .resCard b { font-size: 17px; display: block; }
+  #rpResWhy { flex: 1 0 100%; }
+  #idCard, #missionCard { position: fixed; left: calc(8px + var(--sal, 0px)); right: calc(8px + var(--sar, 0px)); top: calc(var(--top-b, 56px) + 4px); z-index: 12; display: none; box-sizing: border-box; color: #fff; font: 15px/1.25 system-ui, sans-serif;
+    max-height: calc(100vh - var(--top-b, 56px) - 12px - var(--sab, 0px)); overflow: auto; background: rgba(12, 14, 18, .82); border: 2px solid rgba(255, 255, 255, .45); border-radius: 8px; padding: 6px 10px;
+    text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000; }
+  #idCard.open, #missionCard.open { display: block; }
+  .icWrap { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; } .icLeft { flex: 0 1 430px; min-width: 300px; } .icRight { flex: 1 1 200px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .icMood { font: italic 700 16px/1.25 system-ui, sans-serif; padding: 2px 4px 6px; min-height: 20px; }
+  .icCard { background: linear-gradient(180deg, #f3efe2 0%, #dfe6ea 100%); color: #1b2230; border: 3px solid #1f3a66; border-radius: 10px; overflow: hidden; text-shadow: none; box-shadow: 0 0 0 2px #000; }
+  .icBand { background: #1f3a66; color: #fff; font: 800 13px/1 system-ui, sans-serif; letter-spacing: .14em; padding: 4px 8px; }
+  .icInner { display: flex; gap: 10px; padding: 6px 8px; } .icPhoto { flex: 0 0 auto; border: 2px solid #1f3a66; background: #9fb4c4; line-height: 0; } .icPhoto canvas { display: block; }
+  .icStats { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; gap: 2px; } .icRow { display: flex; justify-content: space-between; gap: 8px; font: 600 14px/1.25 system-ui, sans-serif; border-bottom: 1px dotted #7a8aa0; } .icK { color: #3a4a66; } .icV { font-weight: 800; text-align: right; }
+  .icFoot { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 8px 6px; border-top: 2px solid #1f3a66; background: rgba(31, 58, 102, .08); } .icFoot b { font: 800 19px/1.2 'Courier New', monospace; text-transform: uppercase; } .icFoot span { font: 700 14px system-ui, sans-serif; }
+  .icSec { flex: 1 0 100%; font-size: 14px; } .icNote { flex: 1 0 100%; font-size: 12px; opacity: .9; } .icMsg { flex: 1 0 100%; min-height: 16px; }
+  .icInput { flex: 1 1 120px; min-height: 48px; box-sizing: border-box; font: 700 17px system-ui, sans-serif; color: #fff; background: rgba(0, 0, 0, .35); border: 1px solid rgba(255, 255, 255, .7); border-radius: 0; padding: 0 8px; text-shadow: 1px 1px 0 #000; }
+  .icRight button { flex: 1 1 90px; margin: 0 !important; padding: 0 8px !important; }
+  .icGear, .icNameRow, .icActRow { flex: 1 0 100%; display: flex; gap: 6px; } .icGear button, .icActRow button, .icNameRow button { flex: 1 1 0; min-width: 0 !important; font-size: 15px !important; } .icNameRow .icInput { flex: 2 1 0; min-width: 0; }
+  #idCard, #missionCard { background: rgba(8, 10, 14, .96) !important; }
+  .mcPaper { position: relative; background: #d8cfae; color: #2b2a22; border: 3px solid #5a5238; border-radius: 4px; padding: 8px 12px 14px; font: 600 15px/1.35 'Courier New', monospace; text-shadow: none; box-shadow: inset 0 0 0 3px rgba(90, 82, 56, .35); }
+  .mcStamp { position: absolute; right: 12px; top: 6px; transform: rotate(-8deg); border: 3px solid #a3262a; color: #a3262a; font: 800 16px/1 'Courier New', monospace; letter-spacing: .12em; padding: 3px 8px; opacity: .85; }
+  .mcType { font: 800 24px/1.1 'Courier New', monospace; letter-spacing: .08em; margin: 2px 150px 6px 0; } .mcLine { font-size: 15px; } .mcBrief { margin: 6px 0 8px; font-size: 15px; max-width: 70%; }
+  .mcBtns { display: flex; gap: 8px; } .mcBtns button { flex: 0 1 180px; margin: 0 !important; }
+  .mcPaper button { text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 2px 0 #000, 0 -2px 0 #000, 2px 0 0 #000, -2px 0 0 #000 !important; background: rgba(43, 42, 34, .45) !important; }
+  .mcMark { position: absolute; left: 12px; bottom: 4px; width: 34px; height: 8px; border: 1px solid #000; border-radius: 2px; } .mcMark[data-diff="easy"] { background: #2fb344; } .mcMark[data-diff="medium"] { background: #f2c230; } .mcMark[data-diff="hard"] { background: #d63a30; }
+  #loadoutPanel { top: calc(var(--top-b, 56px) + 4px) !important; bottom: auto !important; max-height: calc(100vh - var(--top-b, 56px) - 12px - var(--sab, 0px)); overflow: auto; }
+  #loStock { flex: 1 1 auto; font-size: 13px; } #loSend { margin: 0; }
+  #loBody { display: block; margin-top: 4px; }
+  #loSlots { display: flex; flex-direction: row; flex: 0 0 auto; overflow: visible; gap: 8px; align-items: stretch; } .loSlot { flex: 1 1 0; min-width: 0; border: 1px solid rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .06); padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .loStage { width: 100%; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px dashed rgba(255, 255, 255, .4); } .loEmpty { align-self: center; font-size: 16px; opacity: .8; } .loAnim { display: block; image-rendering: pixelated; }
+  .loName { min-height: 18px; font-size: 13px; text-align: center; } .loBtns { display: flex; gap: 4px; width: 100%; } .loBtns button { flex: 1 1 0; margin: 0 !important; padding: 0 4px !important; font-size: 15px !important; min-width: 0 !important; }
+  .loPick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .loPick b { flex: 1 0 100%; } .loPick button { margin: 0 !important; }
+  #loMsg { min-height: 16px; font-size: 14px; }
+  #roomPanel.open.compact { display: flex !important; flex-flow: row wrap; align-items: center; gap: 2px 4px; background: none !important; border: 0 !important; padding: 0 !important; overflow: visible !important; max-height: none !important; pointer-events: none; }
+  #roomPanel.compact #rpHead, #roomPanel.compact #rpBody, #roomPanel.compact #rpTabs, #roomPanel.compact #rpView { display: contents; }
+  #roomPanel.compact #rpTitle { order: 0; font-size: 14px; padding: 2px 8px; border-radius: 10px; background: rgba(12, 14, 18, .5); }
+  #roomPanel.compact #rpTabs button { order: 1; }
+  #roomPanel.compact #rpClose { order: 2; margin-left: auto !important; }
+  #roomPanel.compact #rpReadouts { order: 3; flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0 12px; margin: 0 !important; }
+  #roomPanel.compact #rpReadouts .ro { font-size: 12px; line-height: 1.3; opacity: .85; }
+  #roomPanel.compact #rpJob, #roomPanel.compact #rpWorkers, #roomPanel.compact #rpPower { order: 4; font-size: 12px; line-height: 1.3; margin: 0 10px 0 0; opacity: .85; } #roomPanel.compact #rpPower { flex: 0 0 auto; }
+  #roomPanel.compact #rpMsg { order: 5; flex: 1 0 100%; font-size: 12px; }
+  #roomPanel.compact #rpJob:empty { display: none; }
+  #roomPanel.compact button, #roomPanel #rpHead button { pointer-events: auto; min-width: 44px !important; min-height: 44px !important; height: 44px !important; flex: 0 0 auto !important; margin: 0 !important; padding: 0 9px !important; border: 7px solid transparent !important; border-left-width: 2px !important; border-right-width: 2px !important; border-radius: 12px !important; background-clip: padding-box !important; background-color: rgba(18, 22, 28, .5) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); color: rgba(255, 255, 255, .8); font: 600 12px/30px system-ui, sans-serif !important; box-sizing: border-box; }
+  #roomPanel.compact button:active, #roomPanel #rpHead button:active, #roomPanel.compact button:focus-visible, #roomPanel #rpHead button:focus-visible { background-color: rgba(40, 70, 110, .8) !important; color: #fff; box-shadow: inset 0 0 0 1px #9fd0ff, 0 0 10px 2px rgba(120, 190, 255, .85); outline: none; }
+  #roomPanel.compact button:disabled { opacity: .5; }
+  #loadoutPanel button { min-width: 44px; }
+  @media (max-width: 520px) { .loBtns { flex-direction: column; } .loBtns button { flex: 0 0 auto !important; width: 100%; } }
 </style>
 </head>
 <body>
@@ -166,7 +220,7 @@
 <script src="slimesplash/splash.js" data-sound="1"></script>
 <script src="src/splash-sharp.js"></script>
 <div id="top">
-<div id="topRow"><div id="ticker"><span id="tickerLine"></span></div><button id="menuBtn" aria-haspopup="true" aria-expanded="false"><span id="menuIcon">&#9776;</span><span id="menuClock"></span></button></div>
+<div id="topRow"><div id="ticker"><span id="tickerLine"></span></div><div id="matBox"><span id="matCount"></span></div><button id="menuBtn" aria-haspopup="true" aria-expanded="false"><span id="menuIcon">&#9776;</span><span id="menuClock"></span></button></div>
 <span id="tickerMeasure" aria-hidden="true"></span>
 </div>
 <div id="gameMenu">
@@ -184,14 +238,16 @@
 <canvas id="view"></canvas>
 <div id="turnPhone"></div>
 <div id="bottomBar"></div>
-<div id="roomPanel"><div id="rpHead"><b id="rpTitle"></b><button id="rpClose"></button></div><div id="rpBody"><div id="rpJob"></div><div id="rpWorkers"></div><div id="rpPower"></div><div id="rpReadouts"></div><div id="rpMsg"></div><div id="ccActions"><button id="ccExplore"></button><button id="ccEasy"></button><button id="ccMedium"></button><button id="ccHard"></button></div><button id="rpAdd"></button><button id="rpBuildRoom"></button><button id="rpStairs"></button><div id="rpActions"></div><div id="rpSchedule"></div></div></div>
+<div id="roomPanel"><div id="rpHead"><b id="rpTitle"></b><div id="rpReadouts"></div><button id="rpClose"></button></div><div id="rpBody"><div id="rpJob"></div><div id="rpWorkers"></div><div id="rpPower"></div><div id="rpMsg"></div><div id="rpTabs"></div><div id="rpView"></div></div></div>
 <div id="roomPicker"></div>
 <div id="cellOffer"></div>
-<div id="teamPanel"></div>
+<div id="idCard"></div>
+<div id="missionCard"></div>
 <div id="loadoutPanel"></div>
 <div id="waveSign"></div>
 <div id="tutorial"><div id="tutRing"></div><div id="tutBox"><span id="tutLine"></span><button id="tutGot"></button><button id="tutSkip"></button></div></div>
 <div id="mainMenu" class="scr"><div class="col"><h1 id="mmTitle"></h1><button id="mmContinue" hidden></button><button id="mmNew"></button><button id="mmSettings"></button><button id="mmCredits"></button><button id="mmUpdate"></button><button id="mmUpdateNow" hidden></button><div id="mmMsg"></div><div id="mmVersion"></div></div></div>
+<div id="tutChoice" class="scr"><div class="col"><h2 id="tcTitle"></h2><div id="tcAsk"></div><button id="tcPlay"></button><button id="tcSkip"></button></div></div>
 <div id="settingsPanel" class="scr"><div class="col"><h2 id="setTitle"></h2><button id="setSound"></button><button id="setReplay"></button><button id="setLayout"></button><button id="setBack"></button></div></div>
 <div id="creditsPage" class="scr"><div class="col"><h2 id="cpTitle"></h2><ul id="cpLines"></ul><div id="cpCount" aria-live="off"><span id="cpCountLabel"></span> <b id="cpCountN"></b></div></div><div id="cpFaith"></div></div>
 <div id="creditsPanel" class="scr"><div class="col"><h2 id="crTitle"></h2><ul id="crLines"></ul><button id="crBack"></button></div><div id="crFaith"></div></div>
@@ -231,6 +287,10 @@
 <script src="src/scenes.js"></script>
 <script src="src/page-base.js"></script>
 <script src="src/panel-data.js"></script>
+<script src="src/mood-lines-data.js"></script>
+<script src="src/rules-card.js"></script>
+<script src="src/card-face.js"></script>
+<script src="src/loadout-anim.js"></script>
 <script src="src/chunks.js"></script>
 <script src="src/ticker-lines.js"></script>
 <script src="src/ticker.js"></script>

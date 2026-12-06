@@ -9,11 +9,16 @@
       tickerMaxWaiting: D.v('ticker.maxWaiting'), tickerMaxWaitRealSec: D.v('ticker.maxWaitRealSec'), tickerTk02MinGapRealSec: D.v('ticker.tk02MinGapRealSec'), tickerShowPlaceholders: D.v('ticker.showPlaceholders') };
   }
 
+  function swapStart(list) {
+    var i = -1, j = -1; list.forEach(function (r, n) { if (r.type === 'command center') i = n; else if (r.type === 'barracks') j = n; });
+    if (i < 0 || j < 0) return list; var out = list.slice(); out[i] = list[j]; out[j] = list[i]; return out;
+  }
   function Base(opts) {
     opts = opts || {};
     this.game = opts.game || new A.Game(opts.seed == null ? 1 : opts.seed); this.world = this.game.world; this.seed = this.game.seed;
-    this.grid = opts.grid || new G.Grid({ rooms: this.world.rooms.map(function (r) { return { id: r.id, type: r.type }; }) });
+    this.grid = opts.grid || new G.Grid({ rooms: swapStart(this.world.rooms.map(function (r) { return { id: r.id, type: r.type }; })) });
     this.settings = settings(); this.tick = opts.tick || 0; this.menuOpen = false; this.realAccMs = 0; this.log = [];
+    this.squadSize = D.v('loadout.squadSize'); this.squad = (opts.squad || []).slice(0, this.squadSize); while (this.squad.length < this.squadSize) this.squad.push(null);
     this.loadout = opts.loadout || {};
     var lo = this.loadout; Object.keys(lo).forEach(function (id) { if (lo[id] && lo[id].sidearm === 'melee') lo[id].sidearm = 'baton'; });
     this.wave = null; this.zombies = []; this.waveCount = 0; this.stairsX = this.grid.stairsX; this._worldEv = this.world.events.length; this._gridEv = this.grid.events.length;
@@ -71,7 +76,7 @@
   };
 
   Base.prototype._refresh = function () {
-    var self = this, w = this.world, sh = Clock.at(w.hour).shift; this._syncStarters();
+    var self = this, w = this.world, sh = Clock.at(w.hour).shift; this._syncStarters(); if (this.loadout) this.syncLockUp();
     this.rooms = this.grid.rooms.map(function (g) {
       var r = g.id === null ? null : w.room(g.id), spec = r ? w.people.filter(function (p) { return p.alive && p.work && p.work.room === r.id; }).map(function (p) { return p.id; }) : [];
       return { id: g.id === null ? 'entrance' : g.id, type: g.type, f: g.f, x: g.x, w: g.w, tier: r ? r.tier : 1, upgraded: !!(r && r.tier > 1), broken: false, manualOff: !!(r && r.manualOff), specialists: spec, world: !!r };
@@ -148,7 +153,7 @@
     for (var i = 0; i < n; i++) {
       if (taken[i] || this.starterState(i) === 'done') continue;
       var done = false;
-      for (var f = 1; f <= D.v('grid.startFloorsBelow') && !done; f++) for (var d = 1; d <= D.v('grid.startDugHalfWidth') * w && !done; d++) [sx + d, sx - d - w + 1].forEach(function (x) {
+      for (var f = 1; f <= D.v('grid.startFloorsBelow') && !done; f++) for (var d = 1; d <= D.v('grid.startOpenCells') + w && !done; d++) [sx + d, sx - d - w + 1].forEach(function (x) {
         if (done) return; for (var j = 0; j < w; j++) { var c = self.grid.cell(f, x + j); if (c.t !== 'open' || c.starter != null || self.grid._busy(f, x + j)) return; }
         for (j = 0; j < w; j++) { var cc = self.grid.cells[G.key(f, x + j)]; cc.starter = i; cc.cleared = false; } done = true; placed++;
       });
@@ -160,7 +165,9 @@
   Base.prototype.population = function () { return this.world.people.filter(function (p) { return p.alive; }).length; };
   Base.prototype.missionsWon = function () { return (this.world.missions || []).filter(function (m) { return m.resolved && m.result && m.result.success; }).length; };
   Base.prototype.typeUnlocked = function (type) {
-    var map = D.proposed('unlock.roomTiers'), n = map[type], w = this.world; if (!n) return { ok: true, tier: 1 };
+    var map = D.proposed('unlock.roomTiers'), n = map[type], w = this.world;
+    if (type === 'engineering' && (w.hasBuilt(type) || w.hasBuilds(type))) return { ok: false, tier: n ? n.tier : 1, why: 'already built' };
+    if (!n) return { ok: true, tier: 1 };
     var need = n.noPop ? 0 : D.v(n.pop);
     if (this.population() < need) return { ok: false, tier: n.tier, why: 'needs ' + need + ' people' };
     if (n.mission && this.missionsWon() < 1) return { ok: false, tier: n.tier, why: 'needs a completed mission' };
@@ -170,27 +177,77 @@
   };
   Base.prototype.openTypes = function (types) { var self = this; return types.filter(function (t) { return self.typeUnlocked(t).ok; }); };
 
-  Base.prototype.soldiers = function () { return this.world.people.filter(function (p) { return p.alive && !p.mission; }).map(function (p) { return p.id; }); };
+  Base.prototype.hasLockUp = function () { return this.world.rooms.some(function (r) { return r.type === 'command center' && r.tier > 1; }); };
+  Base.prototype.weaponStore = function () { return D.v('lockUp.access') && this.hasLockUp() ? 'lockup' : 'barracks'; };
+  Base.prototype.canCarry = function (pid) {
+    var p = this._who(pid), w = this.world; if (!p || !p.alive) return false; if (!this.hasLockUp()) return true;
+    var r = p.work && p.work.room != null ? w.room(p.work.room) : null;
+    return !!(p.soldier || p.role === 'soldier' || (r && (r.type === 'armory' || r.type === 'entrance')));
+  };
+  Base.prototype.soldiers = function () { var self = this; return this.world.people.filter(function (p) { return p.alive && !p.mission && self.canCarry(p.id); }).map(function (p) { return p.id; }); };
+
+  Base.prototype.syncLockUp = function () {
+    var self = this, out = []; Object.keys(this.loadout).forEach(function (id) { if (!self.canCarry(+id) && (self.loadout[id].rifle || self.loadout[id].sidearm)) { delete self.loadout[id]; out.push(+id); } });
+    if (out.length) this._event('weapons-returned', { people: out }); return out;
+  };
+
+  Base.prototype.attackGrab = function () {
+    var self = this, got = []; if (this.hasLockUp()) return got;
+    this.world.people.forEach(function (p) {
+      if (!p.alive || p.mission) return; var k = self.kitOf(p.id); if (k.rifle || k.sidearm) return;
+      var item = ['rifle', 'handgun', 'baton'].filter(function (it) { return self.stockFree(it) > 0; })[0]; if (!item) return;
+      var r = self.equipKit(p.id, item === 'rifle' ? 'rifle' : 'sidearm', item); if (r.ok) { self.loadout[p.id].grabbed = true; got.push(p.id); }
+    });
+    if (got.length) this._event('attack-grab', { people: got }); return got;
+  };
+  Base.prototype.attackEnd = function () {
+    var self = this, back = []; Object.keys(this.loadout).forEach(function (id) { if (self.loadout[id].grabbed) { delete self.loadout[id]; back.push(+id); } });
+    if (back.length) this._event('attack-return', { people: back }); return back;
+  };
   Base.prototype._who = function (id) { return this.world.people.filter(function (p) { return p.id === id; })[0] || null; };
-  Base.prototype.kitOf = function (pid) { var k = this.loadout[pid]; return { rifle: !!(k && k.rifle), sidearm: (k && k.sidearm) || null }; };
+  Base.prototype.kitOf = function (pid) { var k = this.loadout[pid]; return { rifle: !!(k && k.rifle), sidearm: (k && k.sidearm) || null, armor: (k && k.armor) || null }; };
   Base.prototype.stockUsed = function (item) {
     var self = this, n = 0;
-    Object.keys(this.loadout).forEach(function (id) { var k = self.loadout[id]; var q = self._who(+id); if (!q || !q.alive) return; if (item === 'rifle' ? k.rifle : k.sidearm === item) n++; });
+    Object.keys(this.loadout).forEach(function (id) { var k = self.loadout[id]; var q = self._who(+id); if (!q || !q.alive) return; if (item === 'rifle' ? k.rifle : (item === 'scrap' || item === 'plate') ? k.armor === item : k.sidearm === item) n++; });
     return n;
   };
-  Base.prototype.stockFree = function (item) { return D.v('loadout.stock')[item] - this.stockUsed(item); };
+  Base.prototype.stockTotal = function (item) { var a = D.proposed('loadout.armorStock'); return item in a ? a[item] : D.v('loadout.stock')[item]; };
+  Base.prototype.stockFree = function (item) { return this.stockTotal(item) - this.stockUsed(item); };
   Base.prototype.equipKit = function (pid, slot, item) {
-    var slots = D.proposed('loadout.slots2'), p = this._who(pid);
+    var slots = Object.assign({ armor: Object.keys(D.proposed('loadout.armorStock')) }, D.proposed('loadout.slots2')), p = this._who(pid);
     if (!p || !p.alive) return { ok: false, why: 'no such soldier' };
+    if (item !== null && !this.canCarry(pid)) return { ok: false, why: 'only soldiers and security can take gear from the Lock Up' };
     if (!slots[slot]) return { ok: false, why: 'no slot ' + slot };
     var k = this.kitOf(pid);
-    if (item === null) { if (slot === 'rifle') k.rifle = false; else k.sidearm = null; this.loadout[pid] = k; return { ok: true }; }
+    if (item === null) { if (slot === 'rifle') k.rifle = false; else if (slot === 'armor') k.armor = null; else k.sidearm = null; this.loadout[pid] = k; return { ok: true }; }
     if (slots[slot].indexOf(item) < 0) return { ok: false, why: 'a ' + item + ' does not go in the ' + slot + ' slot' };
-    var has = slot === 'rifle' ? k.rifle : k.sidearm === item; if (has) return { ok: true };
-    if (this.stockFree(item) < 1) return { ok: false, why: 'none left in the armory: all ' + D.v('loadout.stock')[item] + ' ' + item + 's are carried' };
-    if (slot === 'rifle') k.rifle = true; else k.sidearm = item;
+    var has = slot === 'rifle' ? k.rifle : slot === 'armor' ? k.armor === item : k.sidearm === item; if (has) return { ok: true };
+    if (this.stockFree(item) < 1) return { ok: false, why: 'none left in the ' + this.weaponStore() + ': all ' + this.stockTotal(item) + ' ' + item + (slot === 'armor' ? ' vests' : 's') + ' are carried' };
+    if (slot === 'rifle') k.rifle = true; else if (slot === 'armor') k.armor = item; else k.sidearm = item;
     this.loadout[pid] = k; return { ok: true };
   };
+
+  Base.prototype.squadIds = function () { return this.squad.filter(function (x) { return x != null; }); };
+  Base.prototype.squadFree = function () { var self = this; return this.world.people.filter(function (p) { return p.alive && !p.mission && self.canCarry(p.id) && self.squad.indexOf(p.id) < 0; }).map(function (p) { return p.id; }); };
+  Base.prototype.assignSquad = function (slot, pid) {
+    if (!(slot >= 0 && slot < this.squadSize)) return { ok: false, why: 'no such slot' };
+    if (this.squad[slot] != null) return { ok: false, why: 'that slot is taken' };
+    if (this.squad.indexOf(pid) >= 0) return { ok: false, why: 'already in the squad' };
+    var p = this._who(pid); if (!p || !p.alive || p.mission) return { ok: false, why: 'not available' };
+    if (!this.canCarry(pid)) return { ok: false, why: 'only soldiers and security can join once the Lock Up exists' };
+    this.squad[slot] = pid; this._event('squad-assign', { slot: slot, pid: pid }); return { ok: true };
+  };
+  Base.prototype.removeSquad = function (slot) {
+    var pid = this.squad[slot]; if (pid == null) return { ok: false, why: 'empty slot' };
+    this.squad[slot] = null; delete this.loadout[pid]; this._event('squad-remove', { slot: slot, pid: pid }); return { ok: true, pid: pid };
+  };
+  Base.prototype.sendSquad = function (type) {
+    var ids = this.squadIds(); if (!ids.length) return { ok: false, why: 'the squad is empty' };
+    var r = this.game.act('pickmission', { pids: ids, type: type }); this._refresh();
+    if (r && r.ok) { var self = this; this.squad = this.squad.map(function () { return null; }); this._event('squad-sent', { pids: ids, type: type }); }
+    return r;
+  };
+  Base.prototype.rename = function (pid, name) { var r = this.game.act('rename', { pid: pid, name: name }); this._refresh(); return r; };
   Base.prototype.placeStairs = function (f, x) { var j = this.grid.placeStairs(f, x); this._pullGridEvents(); return j; };
 
   Base.prototype.staffRoom = function (room, n) {
@@ -221,11 +278,11 @@
   };
   Base.prototype.snapshot = function () { return { tick: this.tick, world: this.world.snapshot(), cells: this.grid.cellList(), jobs: this.grid.jobs.map(function (j) { return [j.id, j.kind, j.f, j.x, j.start]; }) }; };
 
-  Base.prototype.saveText = function () { var o = JSON.parse(this.game.save()); o.page = { tick: this.tick, v11: 1, grid: this.grid.toState(), loadout: JSON.parse(JSON.stringify(this.loadout)) }; return JSON.stringify(o); };
+  Base.prototype.saveText = function () { var o = JSON.parse(this.game.save()); o.page = { tick: this.tick, v11: 1, grid: this.grid.toState(), loadout: JSON.parse(JSON.stringify(this.loadout)), squad: this.squad.slice() }; return JSON.stringify(o); };
   Base.load = function (text) {
     var o = JSON.parse(text), g = A.Game.load(text);
     if (!o.page || !o.page.grid || typeof o.page.tick !== 'number') throw new Error('save refused: no base grid in the save');
-    var b = new Base({ game: g, grid: G.Grid.fromState(o.page.grid), tick: o.page.tick, loadout: o.page.loadout || {} });
+    var b = new Base({ game: g, grid: G.Grid.fromState(o.page.grid), tick: o.page.tick, loadout: o.page.loadout || {}, squad: o.page.squad || [] });
     if (!o.page.v11) { b.clearAllDebris(); b.assignStarters(); b._event('migrated-0.11', {}); }
     b.migrateBarracks(); return b;
   };

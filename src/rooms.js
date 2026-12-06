@@ -190,7 +190,6 @@
         glow(img, 60, 12, 22, [255, 210, 140], 60);
       },
       loops: [
-        { id: 'flywheel-spin', x: 83, y: 83, w: 23, h: 23, period: 800, active: 800, frames: 4, note: 'flywheel spokes turn, one turn every 0.8 s, always running' },
         { id: 'fuse-sparks', x: 96, y: 52, w: 26, h: 14, period: 14000, active: 700, frames: 4, note: 'the fuse box spits a few sparks every 14 s' },
         { id: 'chimney-smoke', x: 5, y: -58, w: 18, h: 30, period: 6000, active: 3000, frames: 6, roof: true, note: 'a puff of exhaust smoke rises from the roof stack every 6 s (surface only)' }
       ] },
@@ -637,7 +636,6 @@
         var dy2 = [1, 2, 5, 8][i]; L.set(2, dy2, [170, 210, 240]); if (i < 2) L.set(2, dy2 + 1, [170, 210, 240]); if (i === 3) { L.set(1, 8, [170, 210, 240]); L.set(3, 8, [170, 210, 240]); } return L;
       case 'heart-monitor': L = new R.Img(18, 10, R.SS); for (y = 0; y < 10; y++) for (x = 0; x < 18; x++) L.set(x, y, (y & 1) ? [22, 44, 28] : [28, 56, 34]);
         var head = i * 3; for (x = 0; x < 18; x++) { var age = (head - x + 18) % 18, yy = 6; var rel = (x - head + 18) % 18; if (rel === 15) yy = 1; else if (rel === 16) yy = 8; else if (rel === 14) yy = 4; if (age < 12) L.set(x, yy, age < 2 ? [190, 255, 190] : [80, 170, 90]); } return L;
-      case 'flywheel-spin': L = new R.Img(23, 23, R.SS); R.ellipse(L, 11.5, 11.5, 11, 11, function (x, y, nx, ny) { var a2 = Math.atan2(ny, nx) - i * Math.PI / 8, sp = Math.abs(Math.sin(a2 * 2)); var r2 = Math.sqrt(nx * nx + ny * ny); if (r2 > 0.86) return [70, 70, 68]; if (r2 < 0.2) return [120, 120, 116]; return sp < 0.25 ? [110, 110, 106] : [46, 46, 44]; }); return L;
       case 'fuse-sparks': L = new R.Img(26, 14, R.SS); var rr = R.rng(9 + i * 5); for (k = 0; k < 10 - i * 2; k++) { var sx = 13 + (rr() - 0.5) * (8 + i * 8), sy = 2 + rr() * (4 + i * 3); L.set(sx, sy, rr() < 0.5 ? [255, 240, 160] : [255, 180, 60]); if (i < 2) L.set(sx + 1, sy, [255, 255, 220]); } return L;
       case 'chimney-smoke': L = new R.Img(18, 30, R.SS); var py = 26 - i * 4, pr = 2.5 + i * 0.9, sh = [[150, 146, 140], [130, 126, 122], [112, 108, 106]][Math.min(2, i >> 1)]; R.ellipse(L, 9 + i * 0.6, py, pr, pr * 0.8, function (x, y) { return R.hash(x, y, i) < (i > 3 ? 0.5 : 0.9) ? sh : null; }); return L;
       case 'leaf-sway': L = new R.Img(50, 20, R.SS); var off = [0, 1, -1][i]; for (k = 0; k < 6; k++) { var px = 6 + k * 8 - 2 + off; blobInto(L, px - 2, 9, 3, 2, 0x4e8a34, k); blobInto(L, px + 2 + off, 11, 3, 2, 0x5a9a3a, k + 9); } return L;

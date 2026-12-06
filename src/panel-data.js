@@ -27,7 +27,7 @@
     if (typeof room.grime === 'number') out.push({ id: 'grime', text: fill(T.grime, { s: T.grimeStates[GR.art(room.grime)] || GR.art(room.grime) }) });
     if (room.type === 'storage' || room.type === 'quartermaster') { var d = foodDays(w); if (d != null) out.push({ id: 'foodDays', text: fill(T.foodDays, { n: d }) }); }
     var busy = w.builds.some(function (b) { return b.room === room.id; });
-    return { id: room.id, type: room.type, now: now, shifts: shifts, readouts: out, off: !!room.manualOff, busy: busy, canUpgrade: !busy, free: free };
+    return { id: room.id, type: room.type, now: now, shifts: shifts, readouts: out, off: !!room.manualOff, busy: busy, canUpgrade: !busy, free: free, hasWorkers: cap > 0, tier: room.tier, upgradeUnlocked: !!(w.upgradeUnlocked && w.upgradeUnlocked()), upgradeOffer: w.upgradeOffer ? w.upgradeOffer(room) : null };
   }
   function personLine(p, T) { return (p.name || '#' + p.id) + ' ' + (p.passedOut ? T.passedOut : fill(T.tired, { n: p.tired })); }
   return { info: info, foodDays: foodDays, personLine: personLine, fill: fill };

@@ -8,9 +8,9 @@
     if (opts.empty) return;
     var x = 0, self = this;
     (opts.rooms || []).forEach(function (r) { var w = widthFor(r.type); self._roomNow(r.id, r.type, 0, x, w); x += w; });
-    var sx = x, below = D.v('grid.startFloorsBelow'), half = D.v('grid.startDugHalfWidth');
+    var sx = x, below = D.v('grid.startFloorsBelow'), open = D.v('grid.startOpenCells');
     for (var f = 0; f <= below; f++) this.cells[key(f, sx)] = { t: 'stairs' };
-    for (f = 1; f <= below; f++) for (var cx = sx - half; cx <= sx + half; cx++) if (cx !== sx) this.cells[key(f, cx)] = { t: 'open' };
+    for (f = 1; f <= below; f++) for (var cx = sx + 1; cx <= sx + open; cx++) this.cells[key(f, cx)] = { t: 'open' };
     this.stairsX = sx;
     var ew = widthFor('entrance'); this.entrance = this._roomNow(null, 'entrance', 0, -ew, ew);
   }

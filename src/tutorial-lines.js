@@ -1,7 +1,7 @@
 (function (root, v) { if (typeof module === 'object' && module.exports) module.exports = v; else root.DWLines = v; })(typeof self !== 'undefined' ? self : this, {
   tutorial: [
     { id: 'room',   text: 'Tap a room to see what it does.' },
-    { id: 'assign', text: 'Tap Add worker. A survivor goes to work here.' },
+    { id: 'assign', text: 'Tap People, then Add worker. Pick a survivor.' },
     { id: 'dig',    text: 'Open the menu, tap Dig, then tap the dirt twice.' },
     { id: 'build',  text: 'Open the menu, tap Room, then tap an empty spot twice.' },
     { id: 'wave',   text: 'This sign means zombies are coming. Get ready!' }
@@ -16,10 +16,11 @@
   settings: { title: 'Settings', soundOn: 'Sound: On', soundOff: 'Sound: Off', replay: 'Replay tutorial', layoutClassic: 'Layout: Classic', layoutCompact: 'Layout: Compact' },
   credits: { counter: 'Menu in', columnsFrom: 8  , title: 'Credits', lines: ['Game: Slimetrail production', 'Music: Slimetrail production', 'Art: Slimetrail production', 'Design: Slimetrail production'],
     faith: 'Be the salt and the light, Matthew 5:13-16' },
+  hudText: { materials: 'Materials {n}' },
   room: { workers: 'Workers', addWorker: 'Add worker', noFree: 'No free survivors.', close: 'Close', building: 'Being built' },
 
   picker: { title: 'What will this room be?', cancel: 'Cancel', none: 'Nothing new yet. More rooms open as the base grows.' },
-  command: { explore: 'Explore', mission: 'Mission', easy: 'Easy', medium: 'Medium', hard: 'Hard' },
+  command: { explore: 'Explore', mission: 'Mission', easy: 'Easy', medium: 'Medium', hard: 'Hard', food: 'Food run', resource: 'Resource run', rescue: 'Rescue run', weapons: 'Weapons' },
   team: { pick: 'Who goes? Pick 1 to 4.', person: 'Survivor {n}', next: 'Loadout', back: 'Back', send: 'Send', rifle: 'Rifle', noWeapon: 'No weapon' },
 
   gameMenu: { build: 'Build', close: 'Close' },
@@ -29,7 +30,16 @@
   power: { line: 'Power: {made} made / {used} used ({net})' },
   offer: { title: 'This spot', dig: 'Dig', room: 'Room', stairs: 'Stairs', clearFree: 'Clear debris (free)', cleanStarter: 'Clean up: +{gain} materials ({days} days)', cleaning: 'Being cleaned: {days} days left', needClear: 'Clear the debris first' },
   pickWorker: { title: 'Who works shift {n}?', none: 'Nobody is free', cancel: 'Cancel' },
-  loadout: { title: 'MISSION LOADOUT', soldiers: 'Soldiers', rifleSlot: 'Rifle', sidearmSlot: 'Sidearm (handgun or baton)', rifle: 'Rifle', handgun: 'Handgun', baton: 'Baton', empty: 'Empty', take: 'Take off', stock: 'Armory: {rifle} rifles, {handgun} handguns, {baton} batons free', none: 'none left', close: 'Close' },
+  loadout: { title: 'MISSION LOADOUT', soldiers: 'Soldiers', rifleSlot: 'Rifle', sidearmSlot: 'Sidearm (handgun or baton)', rifle: 'Rifle', handgun: 'Handgun', baton: 'Baton', empty: 'Empty', take: 'Take off', none: 'none left', close: 'Close',
+    slot: 'Squad {n}', emptySlot: 'Empty', assign: 'Assign', unassign: 'Unassign', loadoutBtn: 'Loadout', pickTitle: 'Who joins squad slot {n}?', pickNone: 'Nobody is free', cancel: 'Cancel', send: 'Send squad', noSend: 'Assign at least one person', armorSlot: 'Armor', scrap: 'Scrap vest', plate: 'Plate vest', armorNote: 'Armor shows on the card only (no art change)',
+    nameLabel: 'Name', save: 'Save name', saved: 'Name saved', remove: 'Remove from squad', back: 'Back', barracks: 'Barracks', lockup: 'Lock Up' },
+  tabs: { short: { people: 'People', schedule: 'Schedule', building: 'Build', research: 'Research', weapons: 'Weapons', food: 'Food', resource: 'Resource', rescue: 'Rescue' }, people: 'People', schedule: 'Room schedule', building: 'Building functions', research: 'Building research', back: 'Back', weapons: 'Weapons', addWorker: 'Add worker', noWorkers: 'Nobody works here yet.', pickWho: 'Who works here?', roomsOnly: 'Nobody works in this room.' },
+  research: { title: 'Room upgrades', blurb: 'Lets rooms be upgraded.', cost: 'Cost: {n} materials, {d} days', need25: 'Needs {n} people', needEng: 'Build Engineering first', start: 'Start research', running: 'Researching: {p}% (needs engineers on shift)', done: 'Done: rooms can be upgraded', short: 'Not enough materials', slots: 'Research slots free: {n}' },
+  upgrade: { cost: 'Upgrade ({n})', lockUp: 'Lock Up ({n})', locked: 'Locked: needs people and the Building research', needMats: 'Not enough materials ({n})' },
+  card: { title: 'SURVIVOR LICENSE', name: 'Name', from: 'From', intel: 'Intelligence', health: 'Health', morale: 'Morale', age: 'Age', traits: 'Traits', close: 'Close', soldierNote: 'Soldier', levels: { low: 'Low', mid: 'Medium', high: 'High' }, noLine: '' },
+  mission: { tabs: { food: 'Food run', resource: 'Resource run', rescue: 'Rescue run' }, stamp: 'MISSION BRIEFING', type: 'TYPE', days: 'Days out: {n}', reward: 'Reward', rewards: { food: '{n} food', resource: '{n} materials', rescue: '{n} new survivor(s)' }, diff: { easy: 'Easy', medium: 'Medium', hard: 'Hard' },
+    brief: { food: 'Food is short. Find cans, crops and anything we can eat.', resource: 'We need scrap. Find metal, wire and parts we can build with.', rescue: 'Survivors are calling for help. Bring them home.' }, pick: 'Pick squad', back: 'Back', gate: 'The power plant needs a worker on this shift first.' },
+  tutorialChoice: { title: 'Welcome to Dead World', ask: 'Do you want the short tutorial?', play: 'Play tutorial', skip: 'Skip it for good' },
   roomJobs: {
     'command center': 'Runs the base.',
     'medical': 'Heals hurt survivors.',

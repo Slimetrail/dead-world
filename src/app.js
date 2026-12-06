@@ -204,13 +204,14 @@
     ctx.fillStyle = '#fff';
     L.lines.forEach(function (ln, i) { ctx.fillText(ln, x, view.h - Math.round(6 * view.dpr) - (L.lines.length - 1 - i) * lh); });
   }
-  var elClock = document.getElementById('clock'), elStatus = document.getElementById('status');
+  var elMat = document.getElementById('matCount'), elClock = document.getElementById('clock'), elStatus = document.getElementById('status');
 
   function setText(el, t) { if (el && el.textContent !== t) el.textContent = t; }
   var MODE_NAMES = { dig: 'Dig', room: 'Room', stairs: 'Stairs' };
   function hud(vc) {
     var ct = base.clockText(), dm = /^(Day \d+)\s+(Shift \d+\/\d+)/.exec(ct);
     setText(elMenuClock, (mode ? MODE_NAMES[mode] + '\n' : '') + (dm ? dm[1] + '\n' + dm[2] : ct));
+    setText(elMat, PD.fill(L.hudText.materials, { n: base.world.materials }));
     if (elMenuBtn) elMenuBtn.classList.toggle('mode', !!mode);
     setText(elClock, ct + (base.menuOpen ? '  [PAUSED: menu]' : clockHeld() ? '  [PAUSED]' : ''));
     if (elStatus && window.DWDevHud)
@@ -288,6 +289,11 @@
     if (a.k === 'stairs') { if (b.needsClear(a.f, a.x)) { b.lastWhy = L.offer.needClear; return null; } return b.placeStairs(a.f, a.x); }
     if (a.k === 'clear') { var cl = b.clearCell(a.f, a.x); return cl && cl.ok ? cl : null; }
     if (a.k === 'kit') { var kt = b.equipKit(a.pid, a.slot, a.item); b.lastWhy = kt.ok ? null : kt.why; return kt.ok ? kt : null; }
+    if (a.k === 'research') { var rr = b.game.act('research', { kind: a.kind }); b._refresh(); b.lastWhy = rr && rr.ok ? null : rr && rr.why; return rr && rr.ok ? rr : null; }
+    if (a.k === 'rename') { var rn = b.rename(a.pid, a.name); b.lastWhy = rn && rn.ok ? null : rn && rn.why; return rn && rn.ok ? rn : null; }
+    if (a.k === 'squadAssign') { var sa = b.assignSquad(a.slot, a.pid); b.lastWhy = sa.ok ? null : sa.why; return sa.ok ? sa : null; }
+    if (a.k === 'squadRemove') { var sr = b.removeSquad(a.slot); b.lastWhy = sr.ok ? null : sr.why; return sr.ok ? sr : null; }
+    if (a.k === 'sendSquad') { var ss = b.sendSquad(a.type); b.lastWhy = ss && ss.ok ? null : ss && ss.why; return ss && ss.ok ? ss : null; }
     if (a.k === 'wave') return null;
     if (a.k === 'staff') { var r = null; b.rooms.forEach(function (x) { if (x.id === a.room) r = x; }); if (!r || !r.world) return null; try { b.staffRoom(r, a.n); return r; } catch (e) { return null; } }
     if (a.k === 'assign') return b.assign(a.pid, a.room, a.shifts);
@@ -343,12 +349,13 @@
 
   var elRP = document.getElementById('roomPanel'), rpRoom = null;
   function roomAt(f, x) { for (var i = 0; i < base.rooms.length; i++) { var r = base.rooms[i]; if (r.f === f && x >= r.x && x < r.x + r.w) return r; } return null; }
+  function workersLabel(rid) { return L.room.workers + ': ' + base.world.people.filter(function (q) { return q.alive && q.work && q.work.room === rid; }).length; }
   function fillRoomPanel() {
     if (!rpRoom) return;
-    elRP.dataset.type = rpRoom.type; elRP.classList.toggle('cc', rpRoom.type === 'command center' && !teamStep);
+    elRP.dataset.type = rpRoom.type; elRP.classList.toggle('cc', rpRoom.type === 'command center');
     document.getElementById('rpTitle').textContent = rpRoom.type.charAt(0).toUpperCase() + rpRoom.type.slice(1);
     document.getElementById('rpJob').textContent = L.roomJobs[rpRoom.type] || '';
-    document.getElementById('rpWorkers').textContent = L.room.workers + ': ' + rpRoom.specialists.length;
+    document.getElementById('rpWorkers').textContent = workersLabel(rpRoom.id);
 
     var isPlant = rpRoom.type === 'power plant'; elRP.classList.toggle('plant', isPlant);
     if (isPlant) {
@@ -363,16 +370,79 @@
     }
   }
 
-  var PD = window.DWPanelData, elRO = document.getElementById('rpReadouts'), elSC = document.getElementById('rpSchedule'), elAC = document.getElementById('rpActions'), destroyArmed = false;
+  var PD = window.DWPanelData, elRO = document.getElementById('rpReadouts'), destroyArmed = false;
   function pbtn(id, text, fn, off) { var b = document.createElement('button'); b.id = id; b.textContent = text; b.disabled = !!off; b.onclick = function () { if (inputBlocked()) return; fn(); }; return b; }
   function panelAct(a) { var ok = doAct(a); document.getElementById('rpMsg').textContent = ok ? '' : L.panel.refused; renderPanel(true); return ok; }
   var pickShift = null;
   function workerChoices(rid, si) { return base.world.people.filter(function (q) { return q.alive && !q.mission && (!q.work || (q.work.room === rid && q.work.shifts.indexOf(si) < 0)); }); }
+
+  var rpTab = null, elTabs = document.getElementById('rpTabs'), elView = document.getElementById('rpView');
+  function tabList(info) {
+    var t = [], T = L.tabs;
+    if (rpRoom.type === 'command center') { ['food', 'resource', 'rescue'].forEach(function (k) { t.push({ id: k, label: L.command[k] }); }); t.push({ id: 'weapons', label: T.weapons }); }
+    if (info.hasWorkers) { t.push({ id: 'people', label: T.people }); t.push({ id: 'schedule', label: T.schedule }); }
+    if (rpRoom.type === 'engineering') t.push({ id: 'research', label: T.research });
+    t.push({ id: 'building', label: T.building }); return t;
+  }
+  function setRpTab(id) { rpTab = id; pickShift = null; destroyArmed = false; document.getElementById('rpMsg').textContent = ''; renderPanel(true); emit('rpTab', { tab: id }); }
+  function rpFreeFor(info) { var si = -1; info.shifts.forEach(function (sh, i) { if (si < 0 && sh.people.length < sh.cap && workerChoices(info.id, i).length) si = i; }); return si; }
+  function researchState() {
+    var w = base.world, rc = DT.proposed('upgrade.research'), need = DT.v(DT.v('upgrade.needPeople')), pop = w.population(), act = w.research.active.filter(function (p) { return p.kind === 'roomUpgrade'; })[0] || null;
+    return { done: !!w.research.done.roomUpgrade, running: act, pct: act && act.hoursNeeded ? Math.min(99, Math.floor(act.progress / act.hoursNeeded * DT.v('engine.percent'))) : 0, cost: rc.materials, days: rc.days, need: need, pop: pop, hasEng: !!w.roomOfType('engineering'),
+      slots: DT.v('research.concurrentMax') - w.research.active.length, materials: w.materials };
+  }
   function renderPanel(force) {
-    var info = rpRoom && PD ? PD.info(base, rpRoom.id, L.panel) : null, key = info ? JSON.stringify(info) + destroyArmed + ':' + pickShift : '';
-    if (!force && elRP.dataset.pk === key) return; elRP.dataset.pk = key; elRP.classList.toggle('picking', pickShift !== null); elRO.textContent = ''; elSC.textContent = ''; elAC.textContent = '';
-    if (!info) return;
-    info.readouts.forEach(function (o) { var d = document.createElement('div'); d.className = 'ro'; d.dataset.ro = o.id; d.textContent = o.text; elRO.appendChild(d); });
+    var info = rpRoom && PD ? PD.info(base, rpRoom.id, L.panel) : null, rs = info && rpRoom.type === 'engineering' ? researchState() : null;
+    var key = info ? JSON.stringify(info) + destroyArmed + ':' + pickShift + ':' + rpTab + ':' + (rs ? JSON.stringify(rs) : '') : '';
+    if (!force && elRP.dataset.pk === key) return; elRP.dataset.pk = key; elRP.classList.toggle('picking', pickShift !== null); elRP.classList.toggle('intab', !!rpTab); elRP.classList.toggle('compact', !rpTab);     elRP.dataset.tab = rpTab || '';
+    elRO.textContent = ''; elTabs.textContent = ''; elView.textContent = ''; var oldBack = document.getElementById('rpBack'); if (oldBack) oldBack.remove(); if (!info) return; document.getElementById('rpWorkers').textContent = workersLabel(info.id);
+    var tabs = tabList(info); if (rpTab && !tabs.some(function (x) { return x.id === rpTab; })) rpTab = null;
+    if (!rpTab) {
+      info.readouts.forEach(function (o) { var d = document.createElement('div'); d.className = 'ro'; d.dataset.ro = o.id; d.textContent = o.text; elRO.appendChild(d); });
+      tabs.forEach(function (x) { var chip = pbtn('rpTab_' + x.id, (L.tabs.short && L.tabs.short[x.id]) || x.label, function () { if (x.id === 'weapons') { openLoadout(null, 'cc'); return; } if (L.command[x.id] && ['food', 'resource', 'rescue'].indexOf(x.id) >= 0) { openMissionCard(x.id); return; } setRpTab(x.id); }); chip.title = x.label; chip.setAttribute('aria-label', x.label); elTabs.appendChild(chip); });
+      return;
+    }
+
+    function back() { var hd = document.getElementById('rpHead'), cl = document.getElementById('rpClose'); hd.insertBefore(pbtn('rpBack', L.tabs.back, function () { setRpTab(null); }), cl); }
+    if (rpTab === 'people') {
+      var mine = base.world.people.filter(function (q) { return q.alive && q.work && q.work.room === info.id; });
+      if (!mine.length) { var e = document.createElement('div'); e.className = 'ro'; e.textContent = L.tabs.noWorkers; elView.appendChild(e); }
+      mine.forEach(function (q) { var row = document.createElement('div'); row.className = 'whoRow'; row.dataset.pid = q.id;
+        row.appendChild(pbtn('rpWho' + q.id, PD.personLine({ id: q.id, name: q.name || null, tired: q.tired, passedOut: !!q.passedOut }, L.panel), function () { openCard(q.id, null); }));
+        row.appendChild(pbtn('rpRemove' + q.id, L.panel.remove, function () { panelAct({ k: 'unassign', pid: q.id }); })); elView.appendChild(row); });
+      var si = rpFreeFor(info);
+      elView.appendChild(pbtn('rpAdd', L.tabs.addWorker, function () { var s2 = rpFreeFor(info); if (s2 < 0) { document.getElementById('rpMsg').textContent = L.room.noFree; return; } pickShift = s2; document.getElementById('rpMsg').textContent = ''; renderPanel(true); emit('pickWorker', { id: info.id, shift: s2, open: true }); }, si < 0));
+      if (pickShift !== null) { var pr = document.createElement('div'); pr.className = 'pickRow'; pr.id = 'rpPickShift' + pickShift; var ph = document.createElement('b'); ph.textContent = L.tabs.pickWho; pr.appendChild(ph);
+        workerChoices(info.id, pickShift).forEach(function (q) { pr.appendChild(pbtn('rpPick' + q.id + '_' + pickShift, PD.personLine({ id: q.id, name: q.name || null, tired: q.tired, passedOut: !!q.passedOut }, L.panel), function () {
+          var s3 = pickShift, sh2 = q.work && q.work.room === info.id ? q.work.shifts.concat([s3]).sort() : [s3]; pickShift = null; if (panelAct({ k: 'assign', pid: q.id, room: info.id, shifts: sh2 })) emit('assign', { id: info.id, pid: q.id, shift: s3 }); })); });
+        pr.appendChild(pbtn('rpPickCancel', L.pickWorker.cancel, function () { pickShift = null; renderPanel(true); })); elView.appendChild(pr); }
+      back(); return;
+    }
+    if (rpTab === 'schedule') { renderSchedule(info); back(); return; }
+    if (rpTab === 'research' && rs) {
+      var R = L.research, box = document.createElement('div'); box.className = 'resCard'; box.id = 'rpResearchCard';
+      var t1 = document.createElement('b'); t1.textContent = R.title; box.appendChild(t1); var t2 = document.createElement('div'); t2.textContent = R.blurb; box.appendChild(t2);
+      var t3 = document.createElement('div'); t3.id = 'rpResStatus'; t3.textContent = rs.done ? R.done : rs.running ? PD.fill(R.running, { p: rs.pct }) : PD.fill(R.cost, { n: rs.cost, d: rs.days }); box.appendChild(t3);
+      var t4 = document.createElement('div'); t4.textContent = PD.fill(R.slots, { n: rs.slots }); box.appendChild(t4); elView.appendChild(box);
+      var why = rs.done || rs.running ? null : rs.pop < rs.need ? PD.fill(R.need25, { n: rs.need }) : !rs.hasEng ? R.needEng : rs.slots < 1 ? R.slots.replace('{n}', '0') : rs.materials < rs.cost ? R.short : null;
+      if (!rs.done && !rs.running) elView.appendChild(pbtn('rpResearch', R.start, function () { panelAct({ k: 'research', kind: 'roomUpgrade' }); }, !!why));
+      if (why) { var t5 = document.createElement('div'); t5.id = 'rpResWhy'; t5.textContent = why; elView.appendChild(t5); }
+      back(); return;
+    }
+    if (rpTab === 'building') {
+      elView.appendChild(pbtn('rpBuildRoom', L.roomBuild.room, function () { buildFromRoom('room'); }));
+      elView.appendChild(pbtn('rpStairs', L.roomBuild.stairs, function () { buildFromRoom('stairs'); }));
+      if (info.upgradeUnlocked && info.upgradeOffer) { var uc = info.upgradeOffer.cost; elView.appendChild(pbtn('rpUpgrade', info.busy ? L.panel.upgradeBusy : PD.fill(info.type === 'command center' ? L.upgrade.lockUp : L.upgrade.cost, { n: uc }), function () { panelAct({ k: 'upgrade', room: info.id }); }, !info.canUpgrade)); }
+      elView.appendChild(pbtn('rpShutOff', info.off ? L.panel.turnOn : L.panel.shutOff, function () { panelAct({ k: 'shutoff', room: info.id, off: !info.off }); }));
+      elView.appendChild(pbtn('rpDestroy', destroyArmed ? L.panel.destroySure : L.panel.destroy, function () {
+        if (!destroyArmed) { destroyArmed = true; renderPanel(true); return; }
+        destroyArmed = false; var ok = doAct({ k: 'destroy', room: info.id }); if (ok) { closeRoomPanel(); flyBack(); } else renderPanel(true);
+      }));
+      back(); return;
+    }
+  }
+  function renderSchedule(info) {
+    var elSC = elView;
     info.shifts.forEach(function (sh, si) {
       var row = document.createElement('div'); row.className = 'shiftRow'; row.dataset.shift = si; if (sh.now) row.classList.add('now');
       var h = document.createElement('b'); h.textContent = PD.fill(L.panel.shift, { n: sh.n }) + (sh.now ? ' (' + L.panel.shiftNow + ')' : '') + ': '; row.appendChild(h);
@@ -395,12 +465,6 @@
         elSC.appendChild(pr);
       }
     });
-    elAC.appendChild(pbtn('rpUpgrade', info.busy ? L.panel.upgradeBusy : L.panel.upgrade, function () { panelAct({ k: 'upgrade', room: info.id }); }, !info.canUpgrade));
-    elAC.appendChild(pbtn('rpShutOff', info.off ? L.panel.turnOn : L.panel.shutOff, function () { panelAct({ k: 'shutoff', room: info.id, off: !info.off }); }));
-    elAC.appendChild(pbtn('rpDestroy', destroyArmed ? L.panel.destroySure : L.panel.destroy, function () {
-      if (!destroyArmed) { destroyArmed = true; renderPanel(true); return; }
-      destroyArmed = false; var ok = doAct({ k: 'destroy', room: info.id }); if (ok) { closeRoomPanel(); flyBack(); } else renderPanel(true);
-    }));
   }
 
   function topBarBottom() { var t = document.getElementById('top'); return t ? Math.ceil(t.getBoundingClientRect().bottom) : 0; }
@@ -409,20 +473,20 @@
   function freeBelowPanel() { var c = canvas.getBoundingClientRect(), hC = c.height || (view.h / view.dpr); return { hC: hC, pb: topBarBottom() + 4 + panelMaxCss() + 4 - c.top }; }
   function roomSpotFrac() { var q = freeBelowPanel(); if (!q.hC) return DT.v('camera.roomViewFrac'); var rh = G.floorPx * ZOOMS[roomZoom()] / view.dpr;   return Math.min(0.97, Math.max(DT.v('camera.roomViewFrac'), (q.pb + rh / 2) / q.hC)); }
   window.addEventListener('resize', setTopVar);
+
+  function tutReserve() { var s = window.DWStart; if (!s || s.state() !== 'tutorial') return 0; var b = document.getElementById('tutBox'); return b ? Math.ceil(b.getBoundingClientRect().height) + 16 : 0; }
   function placePanel() {
     if (!rpRoom || !elRP.classList.contains('open')) return;
-    var top = setTopVar() + 4; elRP.style.setProperty('--rp-h', panelMaxCss() + 'px');
+    var top = setTopVar() + 4; elRP.style.setProperty('--rp-h', Math.max(panelMaxCss(), window.innerHeight - top - 28 - safeBottomPx() - tutReserve()) + 'px');
     elRP.style.top = top + 'px'; elRP.style.setProperty('--rp-top', top + 'px'); elRP.classList.add('placed');
   }
   var sbProbe = null;
   function safeBottomPx() { if (!sbProbe) { sbProbe = document.createElement('div'); sbProbe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(sbProbe); } return sbProbe.offsetHeight; }
-  function openRoomPanel(r, via) { if (r && r.type === 'barracks') { closeRoomPanel(); openLoadout(r, via); return; } pickShift = null; destroyArmed = false; rpRoom = r; document.getElementById('rpMsg').textContent = ''; fillRoomPanel(); renderPanel(true); elRP.classList.add('open'); placePanel(); emit('roomInfo', { id: r.id, type: r.type, via: via }); }
-  function closeRoomPanel() { rpRoom = null; destroyArmed = false; elRP.dataset.pk = ''; elRP.classList.remove('placed'); elRP.style.top = ''; if (elRP) elRP.classList.remove('open', 'cc'); closeTeam(); emit('roomClose'); }
+  function openRoomPanel(r, via) { if (r && r.type === 'barracks') { closeRoomPanel(); openLoadout(r, via); return; } pickShift = null; destroyArmed = false; rpTab = null; rpRoom = r; document.getElementById('rpMsg').textContent = ''; fillRoomPanel(); renderPanel(true); elRP.classList.add('open'); placePanel(); emit('roomInfo', { id: r.id, type: r.type, via: via }); }
+  function closeRoomPanel() { rpRoom = null; rpTab = null; destroyArmed = false; closeCard(); closeMissionCard(); elRP.dataset.pk = ''; elRP.classList.remove('placed'); elRP.style.top = ''; if (elRP) elRP.classList.remove('open', 'cc'); emit('roomClose'); }
   document.getElementById('rpClose').onclick = function () { closeRoomPanel(); flyBack(); };
 
   function buildFromRoom(m) { if (inputBlocked()) return; closeRoomPanel(); flyBack(); setMode(m); }
-  document.getElementById('rpBuildRoom').onclick = function () { buildFromRoom('room'); };
-  document.getElementById('rpStairs').onclick = function () { buildFromRoom('stairs'); };
 
   var elOF = document.getElementById('cellOffer'), offerAt = null;
   function offerFor(f, x) {
@@ -452,14 +516,6 @@
     if (k === 'room') { openPicker(at.f, at.x); return true; }
     var a = { k: k, f: at.f, x: at.x }, res = doAct(a); if (!res) emit('bad', a); draw(); return res;
   }
-
-  document.getElementById('rpAdd').onclick = function () {
-    if (!rpRoom || inputBlocked()) return;
-    var info = PD ? PD.info(base, rpRoom.id, L.panel) : null, si = -1;
-    if (info) info.shifts.forEach(function (sh, i) { if (si < 0 && sh.people.length < sh.cap && workerChoices(info.id, i).length) si = i; });
-    if (si < 0) { document.getElementById('rpMsg').textContent = L.room.noFree; return; }
-    pickShift = si; document.getElementById('rpMsg').textContent = ''; renderPanel(true); var pk = document.getElementById('rpPickShift' + si); if (pk && pk.scrollIntoView) pk.scrollIntoView({ block: 'start' }); emit('pickWorker', { id: info.id, shift: si, open: true });
-  };
 
   var elPK = document.getElementById('roomPicker'), pickerAt = null;
   function openPicker(f, x) {
@@ -510,79 +566,110 @@
   function unfocusNow() { var h = flyHome; flyHome = null; focusRoom = null; fly = null; flyK = 1; if (window.DWRoomArtR4) DWRoomArtR4.focus = null; if (h) { setZI(h.zi); var k = camFor(h.c, zoomI); cam.x = k.x; cam.y = k.y; } caches[ZOOMS.length - 1].clear(); }
   function flyBack() { if (!flyHome) { focusRoom = null; return; } var h = flyHome; flyHome = null; focusRoom = null; if (window.DWRoomArtR4) DWRoomArtR4.focus = null; startFly(h.c, h.zi, function () { caches[ZOOMS.length - 1].clear(); emit('flyBack', zoomI); }); }
 
-  var elTeam = document.getElementById('teamPanel'), teamStep = null, team = [], teamChoice = null;
   function barracks() { for (var i = 0; i < base.rooms.length; i++) if (base.rooms[i].type === 'barracks') return base.rooms[i]; return null; }
-  function chooseMission(kind) {
-    var b = barracks(); if (!b || !rpRoom || rpRoom.type !== 'command center') return false;
-    teamChoice = kind; team = []; elRP.classList.remove('open', 'cc'); rpRoom = null;
-    focusRoom = b; startFly(roomCenter(b), ZOOMS.length - 1, function () { teamStep = 'pick'; fillTeam(); emit('teamPick', { choice: kind, room: b.id }); });
-    return true;
-  }
+  function $id(i) { return document.getElementById(i); }
+  function el(tag, cls, txt, id) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; if (id) e.id = id; return e; }
 
-  var elLO = document.getElementById('loadoutPanel'), loSel = null, loRoom = null;
-  var SOLDIER_ART = [{ src: 'soldier-r6/idle_full_000.png', w: 512, h: 640 }, { src: 'soldier-r6/idle_game_000.png', w: 157, h: 196 }];
+  var elLO = $id('loadoutPanel'), loRoom = null, loPick = null, loMission = null, loSel = null, slotAnim = {}, loRaf = 0, LA = window.DWLoadoutAnim;
+  if (LA) LA.preload();
   function loadoutOpen() { return !!(elLO && elLO.classList.contains('open')); }
-  function openLoadout(r, via) { setTopVar(); loRoom = r; var ids = base.soldiers(); if (loSel == null || ids.indexOf(loSel) < 0) loSel = ids.length ? ids[0] : null; elLO.classList.add('open'); fillLoadout(); emit('loadout', { id: r ? r.id : null, via: via || null }); }
-  function closeLoadout() { if (!elLO) return; elLO.classList.remove('open'); loRoom = null; emit('loadoutClose'); }
-  function kitLine(k) { var a = []; if (k.rifle) a.push(L.loadout.rifle); if (k.sidearm) a.push(L.loadout[k.sidearm]); return a.length ? a.join(' + ') : L.loadout.empty; }
+  function openLoadout(r, via, mission) { setTopVar(); loRoom = r; loMission = mission || null; loPick = null; elLO.classList.add('open'); closeCard(); fillLoadout(); emit('loadout', { id: r ? r.id : null, via: via || null }); startLoop(); }
+  function closeLoadout() { if (!elLO) return; elLO.classList.remove('open'); loRoom = null; loMission = null; loPick = null; closeCard(); stopLoop(); emit('loadoutClose'); }
+  function startLoop() { if (loRaf) return; (function tick() { if (!loadoutOpen()) { loRaf = 0; return; } paintSlots(); loRaf = requestAnimationFrame(tick); })(); }
+  function stopLoop() { if (loRaf) cancelAnimationFrame(loRaf); loRaf = 0; }
+  function animScale() { var avail = Math.max(0, window.innerHeight - (elLO.getBoundingClientRect().top || 0) - 190) * view.dpr; return Math.max(1, Math.min(2, Math.floor(avail / (LA ? LA.H : 196)))); }
+  function slotMs(slot, pid) { var now = performance.now(), a = slotAnim[slot]; if (!a || a.pid !== pid) { a = slotAnim[slot] = { pid: pid, t0: now - (LA ? LA.total() : 0) - 1 }; } return now - a.t0; }
+  function paintSlots() { if (!LA) return; var k = animScale(); elLO.querySelectorAll('canvas.loAnim').forEach(function (cv) { var s = +cv.dataset.slot, pid = base.squad[s]; if (pid == null) return; var f = LA.paint(cv, slotMs(s, pid), k); cv.dataset.anim = f.anim; cv.dataset.frame = f.i; }); }
+  function storeName() { return base.weaponStore() === 'lockup' ? L.loadout.lockup : L.loadout.barracks; }
   function fillLoadout(msg) {
     if (!elLO) return; elLO.innerHTML = '';
-    var head = document.createElement('div'); head.id = 'loHead'; var t = document.createElement('b'); t.id = 'loTitle'; t.textContent = L.loadout.title; head.appendChild(t);
-    var st = document.createElement('span'); st.id = 'loStock'; st.textContent = PD.fill(L.loadout.stock, { rifle: base.stockFree('rifle'), handgun: base.stockFree('handgun'), baton: base.stockFree('baton') }); head.appendChild(st);
-    var cl = document.createElement('button'); cl.id = 'loClose'; cl.textContent = L.loadout.close; cl.onclick = function () { closeLoadout(); flyBack(); }; head.appendChild(cl); elLO.appendChild(head);
-    var body = document.createElement('div'); body.id = 'loBody'; elLO.appendChild(body);
-    var list = document.createElement('div'); list.id = 'loList'; body.appendChild(list);
-    base.soldiers().forEach(function (id) {
-      var q = base._who(id), b = document.createElement('button'); b.id = 'loP' + id; b.dataset.pid = id; b.classList.toggle('on', id === loSel);
-      b.textContent = PD.personLine({ id: id, name: q.name || null, tired: q.tired, passedOut: !!q.passedOut }, L.panel) + ': ' + kitLine(base.kitOf(id));
-      b.onclick = function () { loSel = id; fillLoadout(); emit('loadoutSelect', id); }; list.appendChild(b);
+    var head = el('div', null, null, 'loHead'); head.appendChild(el('b', null, L.loadout.title, 'loTitle'));
+    head.appendChild(el('span', null, stockText(), 'loStock'));
+    if (loMission) { var sb = el('button', null, L.loadout.send, 'loSend'); sb.disabled = !base.squadIds().length; sb.onclick = function () { if (inputBlocked()) return; sendSquadNow(); }; head.appendChild(sb); }
+    var cl = el('button', null, L.loadout.close, 'loClose'); cl.onclick = function () { var fromB = !!(loRoom && loRoom.type === 'barracks'); closeLoadout(); if (fromB) flyBack(); }; head.appendChild(cl); elLO.appendChild(head);
+    var body = el('div', null, null, 'loBody'); elLO.appendChild(body);
+    if (loPick !== null) {
+      var pk = el('div', 'loPick', null, 'loPicker'); pk.appendChild(el('b', null, PD.fill(L.loadout.pickTitle, { n: loPick + 1 })));
+      var free = base.squadFree(); if (!free.length) pk.appendChild(el('span', null, L.loadout.pickNone));
+      free.forEach(function (id) { var q = base._who(id), b = el('button', null, PD.personLine({ id: id, name: q.name || null, tired: q.tired, passedOut: !!q.passedOut }, L.panel), 'loPick' + id); b.dataset.pid = id;
+        b.onclick = function () { if (inputBlocked()) return; var slot = loPick; if (doAct({ k: 'squadAssign', slot: slot, pid: id })) { slotAnim[slot] = { pid: id, t0: performance.now() }; loPick = null; fillLoadout(); emit('squadAssign', { slot: slot, pid: id }); } else fillLoadout(base.lastWhy); }; pk.appendChild(b); });
+      var cn = el('button', null, L.loadout.cancel, 'loPickCancel'); cn.onclick = function () { loPick = null; fillLoadout(); }; pk.appendChild(cn); body.appendChild(pk);
+      body.appendChild(el('div', null, msg || '', 'loMsg')); return;
+    }
+    var row = el('div', null, null, 'loSlots'), k = animScale(); body.appendChild(row);
+    base.squad.forEach(function (pid, s) {
+      var col = el('div', 'loSlot', null, 'loSlot' + s); col.dataset.slot = s; col.dataset.filled = pid == null ? '0' : '1'; col.appendChild(el('b', null, PD.fill(L.loadout.slot, { n: s + 1 })));
+      var stage = el('div', 'loStage'); stage.style.height = ((LA ? LA.H : 196) * k / view.dpr) + 'px';
+      if (pid == null) stage.appendChild(el('span', 'loEmpty', L.loadout.emptySlot));
+      else { var cv = el('canvas', 'loAnim'); cv.dataset.slot = s; cv.style.width = ((LA ? LA.W : 157) * k / view.dpr) + 'px'; cv.style.height = ((LA ? LA.H : 196) * k / view.dpr) + 'px'; cv.style.imageRendering = 'pixelated'; stage.appendChild(cv); }
+      col.appendChild(stage);
+      var q = pid == null ? null : base._who(pid); col.appendChild(el('div', 'loName', q ? (q.name || '#' + q.id) + ' ' + kitLine(base.kitOf(pid)) : ''));
+      var btns = el('div', 'loBtns');
+      var ab = el('button', null, pid == null ? L.loadout.assign : L.loadout.unassign, 'loAssign' + s); ab.onclick = function () { if (inputBlocked()) return; if (pid == null) { loPick = s; fillLoadout(); } else { doAct({ k: 'squadRemove', slot: s }); delete slotAnim[s]; fillLoadout(); emit('squadRemove', { slot: s, pid: pid }); } }; btns.appendChild(ab);
+      var lb = el('button', null, L.loadout.loadoutBtn, 'loLoadout' + s); lb.disabled = pid == null; lb.onclick = function () { if (inputBlocked() || pid == null) return; openCard(pid, s); }; btns.appendChild(lb);
+      col.appendChild(btns); row.appendChild(col);
     });
-    var vw = document.createElement('div'); vw.id = 'loView'; body.appendChild(vw);
-    var slots = document.createElement('div'); slots.id = 'loSlots'; body.appendChild(slots);
+    body.appendChild(el('div', null, msg || '', 'loMsg')); paintSlots();
+  }
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  function stockText() { return storeName() + ': ' + [plural(base.stockFree('rifle'), 'rifle', 'rifles'), plural(base.stockFree('handgun'), 'handgun', 'handguns'), plural(base.stockFree('baton'), 'baton', 'batons'), base.stockFree('scrap') + ' scrap', base.stockFree('plate') + ' plate'].join(', ') + ' free'; }
+  function kitLine(k) { var a = []; if (k.rifle) a.push(L.loadout.rifle); if (k.sidearm) a.push(L.loadout[k.sidearm]); if (k.armor) a.push(L.loadout[k.armor]); return a.length ? '(' + a.join(' + ') + ')' : ''; }
+  function sendSquadNow() {
+    if (!loMission) return; var type = loMission, ok = doAct({ k: 'sendSquad', type: type });
+    if (ok) { closeLoadout(); closeMissionCard(); emit('missionSent', { type: type }); } else fillLoadout(base.lastWhy === 'plant offline on this shift' ? L.mission.gate : base.lastWhy);
+  }
 
-    var avail = Math.max(0, (window.innerHeight - (elLO.getBoundingClientRect().top || 0) - 70)) * view.dpr, art = SOLDIER_ART.filter(function (a) { return a.h <= avail; })[0] || SOLDIER_ART[SOLDIER_ART.length - 1];
-    if (loSel != null) { var im = document.createElement('img'); im.id = 'loImg'; im.alt = ''; im.src = art.src; im.width = art.w; im.height = art.h; im.style.width = (art.w / view.dpr) + 'px'; im.style.height = (art.h / view.dpr) + 'px'; vw.appendChild(im); }
-    if (loSel == null) return;
-    var k = base.kitOf(loSel);
-    function slotBtn(id, text, on, fn, off) { var b = document.createElement('button'); b.id = id; b.textContent = text; b.classList.toggle('on', !!on); b.disabled = !!off; b.onclick = function () { if (inputBlocked()) return; fn(); }; slots.appendChild(b); return b; }
-    function kit(slot, item) { var ok = doAct({ k: 'kit', pid: loSel, slot: slot, item: item }); fillLoadout(ok ? '' : base.lastWhy); return ok; }
-    var h1 = document.createElement('b'); h1.textContent = L.loadout.rifleSlot; slots.appendChild(h1);
-    slotBtn('loRifle', k.rifle ? L.loadout.rifle + ' (' + L.loadout.take + ')' : L.loadout.rifle + (base.stockFree('rifle') < 1 ? ': ' + L.loadout.none : ''), k.rifle, function () { kit('rifle', k.rifle ? null : 'rifle'); }, !k.rifle && base.stockFree('rifle') < 1);
-    var h2 = document.createElement('b'); h2.textContent = L.loadout.sidearmSlot; slots.appendChild(h2);
-    ['handgun', 'baton'].forEach(function (it) {
-      var on = k.sidearm === it, none = !on && base.stockFree(it) < 1;
-      slotBtn('lo' + it.charAt(0).toUpperCase() + it.slice(1), L.loadout[it] + (on ? ' (' + L.loadout.take + ')' : none ? ': ' + L.loadout.none : ''), on, function () { kit('sidearm', on ? null : it); }, none);
-    });
-    var m = document.createElement('div'); m.id = 'loMsg'; m.textContent = msg || ''; slots.appendChild(m);
+  var elCard = $id('idCard'), cardPid = null, cardSlot = null;
+  function closeCard() { if (!elCard) return; if (elLO) elLO.style.visibility = ''; elCard.classList.remove('open'); elCard.textContent = ''; cardPid = null; cardSlot = null; }
+  function faceIndex(pid) { var ids = base.world.people.map(function (q) { return q.id; }); return Math.max(0, ids.indexOf(pid)); }
+  function openCard(pid, slot) { cardPid = pid; cardSlot = slot == null ? null : slot; setTopVar(); if (cardSlot !== null && elLO) elLO.style.visibility = 'hidden'; fillCard(); elCard.classList.add('open'); emit('card', { pid: pid, edit: slot != null }); }
+  function fillCard(msg) {
+    var p = base._who(cardPid), C = window.DWCard; if (!p || !C) { closeCard(); return; } var d = C.card(base.world, p, { index: faceIndex(p.id) }), T = L.card; elCard.textContent = '';
+    var wrap = el('div', 'icWrap'); elCard.appendChild(wrap);
+    var left = el('div', 'icLeft'); wrap.appendChild(left);
+    left.appendChild(el('div', 'icMood', d.line, 'icMood')).dataset.moodId = d.moodId;
+    var card = el('div', 'icCard', null, 'icCardBox'); card.dataset.pid = p.id; left.appendChild(card);
+    card.appendChild(el('div', 'icBand', T.title));
+    var inner = el('div', 'icInner'); card.appendChild(inner);
+    var ph = el('div', 'icPhoto'); var cv = el('canvas', null, null, 'icFace'); cv.style.imageRendering = 'pixelated';
+    var cellPx = Math.max(1, Math.floor(76 * view.dpr / window.DWCardFace.GW)); window.DWCardFace.draw(cv, d.face.variant, p.id, cellPx); cv.style.width = (cv.width / view.dpr) + 'px'; cv.style.height = (cv.height / view.dpr) + 'px'; ph.appendChild(cv); inner.appendChild(ph);
+    var st = el('div', 'icStats', null, 'icStats');
+    function statRow(k, v, id) { var r = el('div', 'icRow'); r.id = id; r.appendChild(el('span', 'icK', k)); r.appendChild(el('span', 'icV', v)); st.appendChild(r); }
+    statRow(T.intel, d.intelligence + '', 'icIntel'); statRow(T.health, d.health + '/' + d.healthMax, 'icHealth'); statRow(T.morale, T.levels[d.band] + ' (' + d.morale + '%)', 'icMorale'); statRow(T.age, d.age + '', 'icAge'); statRow(T.traits, d.traits.join(', '), 'icTraits');
+    inner.appendChild(st);
+    var foot = el('div', 'icFoot'); foot.appendChild(el('b', null, p.name || ('#' + p.id), 'icName')); foot.appendChild(el('span', null, T.from + ': ' + d.state, 'icState')); card.appendChild(foot);
+    var right = el('div', 'icRight'); wrap.appendChild(right);
+    if (cardSlot !== null) {
+      var k = base.kitOf(p.id);
+      var gear = el('div', 'icGear', null, 'icGear'), nameRow = el('div', 'icNameRow'), actRow = el('div', 'icActRow');
+      right.appendChild(gear); right.appendChild(nameRow); right.appendChild(actRow);
+      function tog(id, label, on, none, slotName, item) { var b = el('button', null, label + (on ? ' (' + L.loadout.take + ')' : none ? ': ' + L.loadout.none : ''), id); b.classList.toggle('on', !!on); b.disabled = !on && none; b.onclick = function () { if (inputBlocked()) return; var ok = doAct({ k: 'kit', pid: p.id, slot: slotName, item: on ? null : item }); fillCard(ok ? '' : base.lastWhy); fillLoadout(); }; gear.appendChild(b); }
+      tog('loRifle', L.loadout.rifle, k.rifle, base.stockFree('rifle') < 1, 'rifle', 'rifle');
+      ['handgun', 'baton'].forEach(function (it) { tog('lo' + it.charAt(0).toUpperCase() + it.slice(1), L.loadout[it], k.sidearm === it, base.stockFree(it) < 1, 'sidearm', it); });
+      ['scrap', 'plate'].forEach(function (it) { tog('lo' + it.charAt(0).toUpperCase() + it.slice(1), L.loadout[it], k.armor === it, base.stockFree(it) < 1, 'armor', it); });
+      var nm = el('input', 'icInput', null, 'icNameInput'); nm.type = 'text'; nm.maxLength = DT.v('name.maxLen'); nm.value = p.name || ''; nm.setAttribute('aria-label', L.loadout.nameLabel); nameRow.appendChild(nm);
+      var sv = el('button', null, L.loadout.save, 'icSave'); sv.onclick = function () { if (inputBlocked()) return; var ok = doAct({ k: 'rename', pid: p.id, name: nm.value }); fillCard(ok ? L.loadout.saved : base.lastWhy); fillLoadout(); }; nameRow.appendChild(sv);
+      var rm = el('button', null, L.loadout.remove, 'icRemove'); rm.onclick = function () { if (inputBlocked()) return; var s = cardSlot; doAct({ k: 'squadRemove', slot: s }); delete slotAnim[s]; closeCard(); fillLoadout(); emit('squadRemove', { slot: s, pid: p.id }); }; actRow.appendChild(rm);
+      right.appendChild(el('div', 'icNote', L.loadout.armorNote, 'icArmorNote'));
+      right.appendChild(el('div', 'icMsg', msg || '', 'icMsg'));
+    } else if (msg) right.appendChild(el('div', 'icMsg', msg, 'icMsg'));
+    var back = el('button', null, cardSlot !== null ? L.loadout.back : T.close, 'icClose'); back.onclick = function () { closeCard(); }; (typeof actRow !== 'undefined' && cardSlot !== null ? actRow : right).appendChild(back);
   }
-  function closeTeam() { teamStep = null; team = []; teamChoice = null; if (elTeam) elTeam.classList.remove('open'); }
-  function teamPeople() { return base.people.filter(function (p) { return p.alive; }); }
-  function fillTeam() {
-    setTopVar(); elTeam.innerHTML = ''; if (!teamStep) { elTeam.classList.remove('open'); return; }
-    elTeam.dataset.step = teamStep; elTeam.dataset.choice = teamChoice;
-    var h = document.createElement('b'); h.textContent = teamStep === 'pick' ? L.team.pick : L.team.next; elTeam.appendChild(h);
-    var list = document.createElement('div'); list.className = 'tlist'; elTeam.appendChild(list);
-    var ppl = teamPeople();
-    ppl.forEach(function (p, i) {
-      if (teamStep === 'loadout' && team.indexOf(p.id) < 0) return;
-      var b = document.createElement('button'), on = team.indexOf(p.id) >= 0; b.dataset.pid = p.id;
-      b.textContent = L.team.person.replace('{n}', String(i + 1)) + (teamStep === 'loadout' ? ': ' + (p.armed ? L.team.rifle : L.team.noWeapon) : '');
-      b.classList.toggle('on', on && teamStep === 'pick');
-      if (teamStep === 'pick') b.onclick = function () { toggleTeam(p.id); }; else b.disabled = true;
-      list.appendChild(b);
-    });
-    function btn(id, t, fn, dis) { var b = document.createElement('button'); b.id = id; b.textContent = t; b.onclick = fn; b.disabled = !!dis; elTeam.appendChild(b); return b; }
-    if (teamStep === 'pick') btn('tmNext', L.team.next, function () { if (team.length >= 1 && team.length <= 4) { teamStep = 'loadout'; fillTeam(); emit('teamLoadout', team.slice()); } }, team.length < 1 || team.length > 4);
-    else { btn('tmBack', L.team.back, function () { teamStep = 'pick'; fillTeam(); }); btn('tmSend', L.team.send, function () {}, true); }
-    btn('tmClose', L.room.close, function () { closeTeam(); flyBack(); });
-    elTeam.classList.add('open');
+
+  var elMC = $id('missionCard'), mcType = null;
+  function closeMissionCard() { if (!elMC) return; elMC.classList.remove('open'); elMC.textContent = ''; mcType = null; }
+  function openMissionCard(type) {
+    mcType = type; setTopVar(); var o = base.world.missionOffers(), diff = o.byType[type], M = L.mission; elMC.textContent = '';
+    var paper = el('div', 'mcPaper', null, 'mcPaper'); paper.dataset.type = type; paper.dataset.diff = diff; elMC.appendChild(paper);
+    paper.appendChild(el('div', 'mcStamp', M.stamp));
+    var tp = el('div', 'mcType', M.tabs[type].toUpperCase(), 'mcTypeText'); paper.appendChild(tp);
+    paper.appendChild(el('div', 'mcLine', M.type + ': ' + M.tabs[type].toUpperCase())); paper.appendChild(el('div', 'mcLine', M.reward.toUpperCase() + ': ' + M.rewards[type].replace('{n} ', '').replace('(s)', 's').toUpperCase(), 'mcReward'));
+    paper.appendChild(el('div', 'mcBrief', M.brief[type], 'mcBrief'));
+    var btns = el('div', 'mcBtns'); var pb = el('button', null, M.pick, 'mcPick'); pb.onclick = function () { if (inputBlocked()) return; openLoadout(null, 'mission', type); }; btns.appendChild(pb);
+    var bk = el('button', null, M.back, 'mcBack'); bk.onclick = function () { closeMissionCard(); }; btns.appendChild(bk); paper.appendChild(btns);
+    var mark = el('div', 'mcMark', null, 'mcMark'); mark.dataset.diff = diff; mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', diff); paper.appendChild(mark);
+    elMC.classList.add('open'); emit('missionCard', { type: type, diff: diff });
   }
-  function toggleTeam(id) { var i = team.indexOf(id); if (i >= 0) team.splice(i, 1); else if (team.length < 4) team.push(id); fillTeam(); return team.slice(); }
-  ['explore', 'easy', 'medium', 'hard'].forEach(function (k) {
-    var b = document.getElementById('cc' + k.charAt(0).toUpperCase() + k.slice(1));
-    b.textContent = k === 'explore' ? L.command.explore : L.command.mission + ': ' + L.command[k];
-    b.onclick = function () { if (!inputBlocked()) chooseMission(k); };
-  });
 
   function cellAtCss(x, y) {
     var r = canvas.getBoundingClientRect(), z = zf();
@@ -642,7 +729,7 @@
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   window.addEventListener('keydown', function (e) {
     var s = G.cellPx; if (e.key === 'ArrowLeft') cam.x -= s; if (e.key === 'ArrowRight') cam.x += s; if (e.key === 'ArrowUp') cam.y = Math.max(0, cam.y - s); if (e.key === 'ArrowDown') cam.y += s;
-    if (e.key === 'Escape' && loadoutOpen()) { closeLoadout(); flyBack(); return; }
+    if (e.key === 'Escape' && loadoutOpen()) { var fb = !!(loRoom && loRoom.type === 'barracks'); closeLoadout(); if (fb) flyBack(); return; }
     if (e.key === 'Escape' && focusRoom) { closeRoomPanel(); flyBack(); return; }
     if (e.key === 'Escape') setMenu(!base.menuOpen);
   });
@@ -687,8 +774,8 @@
     screenRect: function (f, x, w) { var r = canvas.getBoundingClientRect(), xy = worldToScreen(f, x); return { left: r.left + xy[0] / view.dpr, top: r.top + xy[1] / view.dpr, width: S2((w || 1) * G.cellPx) / view.dpr, height: S2(G.floorPx) / view.dpr }; },
     roomRect: function (i) { var rm = base.rooms[i || 0]; return rm ? DWApp.screenRect(rm.f, rm.x, rm.w) : null; },
     openPicker: openPicker, setGameMenu: setGameMenu, get gameMenuOpen() { return !!(elGM && elGM.classList.contains('open')); }, openOffer: openOffer, offerDo: offerDo, get offerAt() { return offerAt; }, devWave: devWave,
-    openLoadout: function (r) { openLoadout(r || barracks(), 'test'); }, closeLoadout: closeLoadout, get loadoutOpen() { return loadoutOpen(); }, get loadoutSel() { return loSel; }, get pickShift() { return pickShift; },
-    openPicker: openPicker, pickRoom: pickRoom, get pickerAt() { return pickerAt; }, ROOM_TYPES: ROOM_TYPES, flyToRoom: flyToRoom, get flying() { return !!fly; }, chooseMission: chooseMission, toggleTeam: toggleTeam, get teamStep() { return teamStep; }, get team() { return team.slice(); }, barracks: barracks,
+    openLoadout: function (r) { openLoadout(r || barracks(), 'test'); }, closeLoadout: closeLoadout, get loadoutOpen() { return loadoutOpen(); }, get loadoutPicking() { return loPick; }, get pickShift() { return pickShift; },
+    openPicker: openPicker, pickRoom: pickRoom, get pickerAt() { return pickerAt; }, ROOM_TYPES: ROOM_TYPES, flyToRoom: flyToRoom, get flying() { return !!fly; }, openCard: openCard, closeCard: closeCard, get cardPid() { return cardPid; }, openMissionCard: openMissionCard, closeMissionCard: closeMissionCard, get missionCardType() { return mcType; }, setRpTab: setRpTab, get rpTab() { return rpTab; }, get slotAnim() { return slotAnim; }, fillLoadout: fillLoadout, barracks: barracks,
     lookAt: function (f, x) { fly = null; var z = zf(); cam.x = Math.round(x * G.cellPx + G.cellPx / 2 - view.w / z / 2); cam.y = Math.max(0, Math.round(G.skyPx + f * G.floorPx + G.floorPx / 2 - view.h / z / 2)); draw(); },
     tutorialCells: function () {
       var sx = base.stairsX, dig = null, build = null, i;

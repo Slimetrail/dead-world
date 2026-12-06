@@ -12,8 +12,9 @@
     this.kit = GE.kit(); this.materials = 0; this.builds = []; this.cleanups = [];
     for (var i = 0; i < D.v('cleanup.starterRooms'); i++) this.cleanups.push({ state: 'idle', doneAt: null });
     this.research = RS.init(); this.firstSabotage = false; this.firstCapture = false;
-    this.tyranny = MO.tyrannyInit(); this.moraleBase = 0; this.tribunalCount = 0; this.exileState = EX.init(this.seed); this.missions = []; this.missionCount = 0;
+    this.tyranny = MO.tyrannyInit(); this.moraleBase = 0; this.tribunalCount = 0; this.exileState = EX.init(this.seed); this.missions = []; this.missionCount = 0; this.offers = null;
     this.rooms.forEach(function (r) { r.door = null; });
+    this.missionOffers();
   }
   World2.prototype = Object.create(W.prototype); World2.prototype.constructor = World2;
   World2.prototype.addPerson = function (trait) {
@@ -38,6 +39,7 @@
     this.cleanups.forEach(function (c) { if (c.state === 'working' && self.hour >= c.doneAt) { c.state = 'done'; self.materials += D.v('cleanup.yieldPerRoom'); self.log({ type: 'cleanupDone', materials: D.v('cleanup.yieldPerRoom') }); } });
     var done = RS.tick(this.research, function (p) { return self._staffFor(p, at.shift); });
     done.forEach(function (k) { self.log({ type: 'researchDone', kind: k }); });
+    this.missionOffers();
   };
 
   World2.prototype._endShift = function (at) {
@@ -55,6 +57,7 @@
     if (type === 'biochemistry' && !this.research.done.biochemistry) return { ok: false, why: 'Biochemistry must be researched first (after the first captured zombie)' };
     if (type === 'prison' && !this.research.done.prison) return { ok: false, why: 'Prison must be researched first (after the first sabotage)' };
     if (this.hasBuilds(type)) return { ok: false, why: 'already being built' };
+    if (type === 'engineering' && this.hasBuilt(type)) return { ok: false, why: 'already built' };
     return { ok: true };
   };
   World2.prototype.hasBuilds = function (type) { return this.builds.some(function (b) { return b.kind === 'room' && b.type === type; }); };
@@ -64,7 +67,12 @@
     var cost = RM.baseCost(type); if (!this._pay(cost)) return { ok: false, why: 'not enough materials' };
     var b = { kind: 'room', type: type, floor: floor || 0, doneAt: this.hour + RM.buildHours() }; this.builds.push(b); this.log({ type: 'buildStarted', room: type, cost: cost, doneAt: b.doneAt }); return { ok: true, build: b };
   };
+
+  World2.prototype.population = function () { return this.people.filter(function (p) { return p.alive; }).length; };
+  World2.prototype.upgradeOffer = function (room) { var nt = room.tier + 1; if (nt > RM.maxTier(room.type)) return null; return { tier: nt, cost: RM.upgradeCost(room.type, nt) }; };
+  World2.prototype.upgradeUnlocked = function () { return this.population() >= D.v(D.v('upgrade.needPeople')) && !!this.research.done.roomUpgrade; };
   World2.prototype.upgrade = function (room) {
+    if (!this.upgradeUnlocked()) return { ok: false, why: this.population() < D.v(D.v('upgrade.needPeople')) ? 'needs ' + D.v(D.v('upgrade.needPeople')) + ' people' : 'needs the Room upgrades research' };
     if (this.builds.some(function (b) { return b.room === room.id; })) return { ok: false, why: 'already being built' };
     var nt = room.tier + 1; if (nt > RM.maxTier(room.type)) return { ok: false, why: 'no higher tier' };
     var cost = RM.upgradeCost(room.type, nt); if (!this._pay(cost)) return { ok: false, why: 'not enough materials' };
@@ -114,6 +122,14 @@
     if ((kind === 'tribunal' || kind === 'prison') && !this.firstSabotage) return { ok: false, why: 'no sabotage yet' };
     if (kind === 'dormitory' && this.people.filter(function (p) { return p.alive; }).length < D.v('pop.dormResearch')) return { ok: false, why: 'population is too small' };
     if (kind === 'securityDoor') return this.researchDoor();
+    if (kind === 'roomUpgrade') {
+      var rc = D.proposed('upgrade.research');
+      if (this.population() < D.v(D.v('upgrade.needPeople'))) return { ok: false, why: 'needs ' + D.v(D.v('upgrade.needPeople')) + ' people' };
+      if (!this.roomOfType('engineering')) return { ok: false, why: 'build Engineering first' };
+      if (this.materials < rc.materials) return { ok: false, why: 'not enough materials' };
+      var rr = RS.start(this.research, kind, { lab: D.v('research.lab').securityDoor }); if (!rr.ok) return rr;
+      this.materials -= rc.materials; this.log({ type: 'researchStarted', kind: kind, cost: rc.materials }); return rr;
+    }
     return RS.start(this.research, kind, { hours: opts.hours, lab: kind === 'biochemistry' ? D.v('research.lab').biochemistry : opts.lab });
   };
   World2.prototype.reportCapture = function () { if (!this.firstCapture) { this.firstCapture = true; this.log({ type: 'firstCapture' }); } };
@@ -162,6 +178,25 @@
     this.missions.push({ id: ++this.missionCount, people: people.map(function (p) { return p.id; }), until: this.hour + hours, difficulty: difficulty, resolved: false });
     return { ok: true, until: this.hour + hours };
   };
+
+  World2.prototype.dayNow = function () { return Math.floor(this.hour / Clock.hoursPerDay()); };
+  World2.prototype.missionOffers = function () {
+    var day = this.dayNow();
+    if (!this.offers || this.offers.day !== day) { var pop = this.population(); this.offers = { day: day, pop: pop, byType: MI.rollOffers(this.seed, day, pop) }; }
+    return this.offers;
+  };
+  World2.prototype.sendMission = function (people, type) {
+    if (MI.types().indexOf(type) < 0) return { ok: false, why: 'no such mission type' };
+    var o = this.missionOffers(), diff = o.byType[type], r = this.sendTeam(people, MI.distanceFor(diff), diff); if (!r.ok) return r;
+    var m = this.missions[this.missions.length - 1]; m.type = type; m.day = o.day; return { ok: true, until: r.until, type: type, difficulty: diff, distance: MI.distanceFor(diff) };
+  };
+  World2.prototype._payMission = function (m) {
+    var rw = MI.reward(m.type, m.difficulty), self = this; m.reward = rw;
+    if (m.type === 'resource') this.materials += rw.amount;
+    else if (m.type === 'food') this.food += rw.amount;
+    else { var rng = Rng.make(this.seed + D.v('engine.salt.missions') + m.id), traits = Object.keys(D.v('break.startByTrait')); m.rescued = []; for (var i = 0; i < rw.amount; i++) m.rescued.push(self.addPerson(traits[rng.int(traits.length)]).id); }
+    this.log({ type: 'missionReward', mission: m.id, kind: rw.kind, amount: rw.amount });
+  };
   World2.prototype._returnMissions = function () {
     var self = this; W.prototype._returnMissions.call(this);
     this.missions.forEach(function (m) {
@@ -169,6 +204,7 @@
       var team = m.people.map(function (id) { return self.person(id); }), ranks = team.map(function (p) { return self.rankOf(p); });
       var r = GE.resolve(ranks, m.difficulty, Rng.make(self.seed + D.v('engine.salt.exile') + m.id));
       m.result = r; self.log({ type: 'missionResult', mission: m.id, chance: r.chance, success: r.success, hurt: r.hurt == null ? null : team[r.hurt].id });
+      if (m.type && r.success) self._payMission(m);
     });
   };
   World2.prototype.snapshot = function () {
@@ -186,7 +222,7 @@
     equip: function (w, a) { return w.equip(w.person(a.pid), a.kind); }, unequip: function (w, a) { return w.unequip(w.person(a.pid)); }, soldier: function (w, a) { w.makeSoldier(w.person(a.pid)); },
     build: function (w, a) { return w.build(a.type, a.floor); }, upgrade: function (w, a) { return w.upgrade(w.room(a.rid)); }, destroy: function (w, a) { return w.destroyRoom(w.room(a.rid)); },
     door: function (w, a) { return w.buildDoor(w.room(a.rid)); }, shutoff: function (w, a) { w.room(a.rid).manualOff = !!a.off; }, research: function (w, a) { return w.startResearch(a.kind, { hours: a.hours }); },
-    cleanup: function (w, a) { return w.startCleanup(a.i); }, mission: function (w, a) { return w.sendTeam(a.pids.map(function (i) { return w.person(i); }), a.distance, a.difficulty); },
+    cleanup: function (w, a) { return w.startCleanup(a.i); }, pickmission: function (w, a) { return w.sendMission(a.pids.map(function (i) { return w.person(i); }), a.type); }, mission: function (w, a) { return w.sendTeam(a.pids.map(function (i) { return w.person(i); }), a.distance, a.difficulty); },
     rename: function (w, a) { return w.rename(w.person(a.pid), a.name); }, tribunal: function (w, a) { return w.holdTribunal(a.pid, a.verdict, { judgeVotes: a.judgeVotes, skipJudges: a.skip }); },
     exile: function (w, a) { return w.exilePerson(w.person(a.pid), a.self); }, real: function (w, a) { w.advanceReal(a.ms, a.open); }, wave: function (w) { return w.zombieWave(); },
     admit: function (w, a) { return w.admit(w.person(a.pid), w.room(a.rid)); }, discharge: function (w, a) { return w.discharge(w.person(a.pid)); },
