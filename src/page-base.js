@@ -42,6 +42,8 @@
   Base.prototype.openMenu = function () { this.menuOpen = true; };
   Base.prototype.closeMenu = function () { this.menuOpen = false; };
 
+  Base.prototype.allDead = function () { var p = this.world.people; return p.length > 0 && !p.some(function (q) { return q.alive; }); };
+
   Base.prototype.update = function (realMs, speed) {
     if (this.menuOpen) { this.realAccMs = 0; return 0; }
     this.realAccMs += Math.max(0, Math.min(realMs, D.v('engine.msPerSec'))) * (speed > 1 ? speed : 1); var n = 0, t = this.settings.tickRealMs;

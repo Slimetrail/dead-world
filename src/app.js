@@ -353,6 +353,14 @@
   function resetView() { fly = null; flyHome = null; focusRoom = null; flyK = 1; stopI = CAM.defaultIndex(); zoomI = stopNative(stopI); var k0 = fitCam(zoomI);   cam.x = k0.x; cam.y = k0.y; showZoomLabel(); confirmer.reset(); setMode(null); closeRoomPanel(); closeOffer(); closeLoadout(); setGameMenu(false);
 
     closePicker(); closeupDown(); if (window.DWRoomArtR4) DWRoomArtR4.focus = null; setMenu(false); }
+
+  function endGame() {
+    var day = base.day() + 1; closeRoomPanel(); closeOffer(); closeLoadout(); setGameMenu(false); closePicker(); closeupDown(); if (window.DWRoomArtR4) DWRoomArtR4.focus = null; setMenu(false); setMode(null);
+    gameActive = false; try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    if (window.DWStart) window.DWStart.openMenu();
+    emit('allDead', { day: day }); draw();
+  }
+  function endFrame() { if (!gameActive || demo || clockHeld() || base.menuOpen) return; if (base.allDead()) endGame(); }
   function newGame() { demo = false; setBase(new S.Base({ seed: +(qs.get('seed') || 1) })); acts = []; gameActive = true; resetView(); saveGame(); draw(); }
   function continueGame() {
     var sv = loadSave(); if (!sv) return { ok: false };
@@ -807,7 +815,7 @@
   function frame(t) {
     try {
       if (last != null && !clockHeld()) base.update(t - last, SPEED);
-      last = t; tickerFrame(t); flyStep(t); draw();
+      last = t; tickerFrame(t); flyStep(t); draw(); endFrame();
       if (gameActive && base.tick - lastSaveTick >= 100) saveGame();
       if (rpRoom) { fillRoomPanel(); renderPanel(false); placePanel(); }
     } catch (e) {
