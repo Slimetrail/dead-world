@@ -1,5 +1,5 @@
 'use strict';
-var VERSION = '0.13.5';
+var VERSION = '0.13.6';
 importScripts('look3d/closeups/closeups-manifest.js');
 var CACHE = 'dead-world-' + VERSION;
 var FILES = [

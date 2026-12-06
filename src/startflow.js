@@ -74,6 +74,7 @@
     else show('tutorial', false);
     st = 'play';
   }
+  function leaveTutorial() { clearTimeout(doneTimer); note('tutorial-left: main menu'); tut = null; show('waveSign', false); show('tutorial', false); }
   function target() {
     if (!tut) return null;
     var id = STEPS[tut.i], A = window.DWApp, el;
@@ -110,6 +111,8 @@
   }
   function placeRing() {
     var ring = $('tutRing'), box = $('tutBox');
+
+    var paused = !!($('menu') && $('menu').classList.contains('open')); if ($('tutorial')) $('tutorial').classList.toggle('paused', paused); if (paused) { requestAnimationFrame(placeRing); return; }
     if (st === 'tutorial' && tut) {
       var r = target();
       if (r) { ring.style.left = (r.left - 4) + 'px'; ring.style.top = (r.top - 4) + 'px'; ring.style.width = (r.width + 8) + 'px'; ring.style.height = (r.height + 8) + 'px'; ring.classList.add('open'); }
@@ -148,7 +151,8 @@
       if (!A.gameActive) { if (A.hasSave()) A.continueGame(); else A.newGame(); }
       startTutorial('replay');
     };
-    $('bMain').onclick = function () { if (st === 'play') { if (window.DWApp && window.DWApp.saveGame) window.DWApp.saveGame(); openMenu(); } };
+
+    $('bMain').onclick = function () { if (st === 'play' || st === 'tutorial') { if (window.DWApp && window.DWApp.saveGame) window.DWApp.saveGame(); if (st === 'tutorial') leaveTutorial(); openMenu(); } };
     $('tutSkip').onclick = function () { endTutorial('skipped'); };
     $('tcPlay').onclick = function () { show('tutChoice', false); startTutorial('new game'); };
     $('tcSkip').onclick = function () { try { localStorage.setItem('deadworld.tutSkipped', '1'); localStorage.setItem('deadworld.tutDone', '1'); } catch (e) {} note('tutorial-skip-saved'); play(); };

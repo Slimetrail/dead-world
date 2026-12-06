@@ -383,7 +383,7 @@
   function setMode(m) {
 
     if (m && (cuCovers() || focusRoom || rpRoom || loadoutOpen())) { closeRoomPanel(); closeLoadout(); flyBack(); }
-    mode = m; confirmer.reset(); if (m) closeOffer();
+    mode = m; confirmer.reset(); if (m) closeOffer(); if (m !== 'room') closePicker();
     document.querySelectorAll('button[data-mode]').forEach(function (o) { o.classList.toggle('on', o.dataset.mode === mode); });
     emit('mode', mode); draw();
   }
