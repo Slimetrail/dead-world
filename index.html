@@ -214,11 +214,32 @@
   #roomPanel.compact #rpJob, #roomPanel.compact #rpWorkers, #roomPanel.compact #rpPower { order: 4; font-size: 12px; line-height: 1.3; margin: 0 10px 0 0; opacity: .85; } #roomPanel.compact #rpPower { flex: 0 0 auto; }
   #roomPanel.compact #rpMsg { order: 5; flex: 1 0 100%; font-size: 12px; }
   #roomPanel.compact #rpJob:empty { display: none; }
-  #roomPanel.compact button, #roomPanel #rpHead button { pointer-events: auto; min-width: 44px !important; min-height: 44px !important; height: 44px !important; flex: 0 0 auto !important; margin: 0 !important; padding: 0 9px !important; border: 7px solid transparent !important; border-left-width: 2px !important; border-right-width: 2px !important; border-radius: 12px !important; background-clip: padding-box !important; background-color: rgba(18, 22, 28, .5) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); color: rgba(255, 255, 255, .8); font: 600 12px/30px system-ui, sans-serif !important; box-sizing: border-box; }
+  #roomPanel.compact button, #roomPanel #rpHead button { pointer-events: auto; min-width: 48px !important; min-height: 48px !important; height: 48px !important; flex: 0 0 auto !important; margin: 0 !important; padding: 0 9px !important; border: 9px solid transparent !important; border-left-width: 2px !important; border-right-width: 2px !important; border-radius: 12px !important; background-clip: padding-box !important; background-color: rgba(18, 22, 28, .5) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); color: rgba(255, 255, 255, .8); font: 600 12px/30px system-ui, sans-serif !important; box-sizing: border-box; }
   #roomPanel.compact button:active, #roomPanel #rpHead button:active, #roomPanel.compact button:focus-visible, #roomPanel #rpHead button:focus-visible { background-color: rgba(40, 70, 110, .8) !important; color: #fff; box-shadow: inset 0 0 0 1px #9fd0ff, 0 0 10px 2px rgba(120, 190, 255, .85); outline: none; }
   #roomPanel.compact button:disabled { opacity: .5; }
   #loadoutPanel button { min-width: 44px; }
   @media (max-width: 520px) { .loBtns { flex-direction: column; } .loBtns button { flex: 0 0 auto !important; width: 100%; } }
+  #loadoutPanel.strip { top: auto !important; bottom: calc(6px + var(--bars, 0px) + var(--sab, 0px)) !important; background: none !important; border: 0 !important; padding: 0 !important; overflow: visible !important; max-height: none !important; pointer-events: none; }
+  body.cu-open #loadoutPanel.strip { background: none !important; }
+  #loadoutPanel.strip #loHead { display: block; margin: 0 0 2px; } #loadoutPanel.strip #loTitle, #loadoutPanel.strip #loHead .loStripSpace { display: none; }
+  #loadoutPanel.strip #loStock { display: inline-block; font-size: 12px; line-height: 1.3; padding: 2px 8px; border-radius: 10px; background: rgba(12, 14, 18, .5); }
+  #loadoutPanel.strip #loBody { margin: 0; }
+  #loadoutPanel.strip #loSlots { gap: 6px; align-items: flex-end; flex-wrap: nowrap; }
+  #loadoutPanel.strip .loSlot { flex: 0 1 auto; border: 0; border-radius: 10px; background: rgba(12, 14, 18, .5); padding: 2px 6px 0; align-items: flex-start; gap: 0; min-width: 0; }
+  #loadoutPanel.strip .loLine { font-size: 13px; line-height: 1.3; white-space: nowrap; } #loadoutPanel.strip .loLine span { opacity: .85; margin-left: 6px; }
+  #loadoutPanel.strip .loBtns { width: auto; gap: 2px; flex-direction: row; }
+  #loadoutPanel.strip #loClose { align-self: flex-end; margin-left: auto; }
+  #loadoutPanel.strip #loMsg, #loadoutPanel.strip .loPick, #loadoutPanel.strip .loGearName { font-size: 13px; line-height: 1.3; margin: 0 0 2px; padding: 2px 8px; border-radius: 10px; background: rgba(12, 14, 18, .5); display: inline-block; }
+  #loadoutPanel.strip #loMsg:empty { display: none; }
+  #loadoutPanel.strip .loPick { display: flex; pointer-events: none; }
+  #loadoutPanel.strip button { pointer-events: auto; min-width: 48px !important; min-height: 48px !important; height: 48px !important; flex: 0 0 auto !important; margin: 0 !important; padding: 0 9px !important; border: 9px solid transparent !important; border-left-width: 2px !important; border-right-width: 2px !important; border-radius: 12px !important; background-clip: padding-box !important; background-color: rgba(18, 22, 28, .5) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); color: rgba(255, 255, 255, .8); font: 600 12px/30px system-ui, sans-serif !important; box-sizing: border-box; }
+  #loadoutPanel.strip button:active, #loadoutPanel.strip button:focus-visible { background-color: rgba(40, 70, 110, .8) !important; color: #fff; box-shadow: inset 0 0 0 1px #9fd0ff, 0 0 10px 2px rgba(120, 190, 255, .85); outline: none; }
+  #loadoutPanel.strip button.on { background-color: rgba(60, 110, 60, .65) !important; color: #fff; } #loadoutPanel.strip button:disabled { opacity: .5; }
+  #loadoutPanel.strip .loGear { display: flex; flex-direction: row; align-items: flex-end; gap: 10px; } #loadoutPanel.strip .loGearSide { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+  #loadoutPanel.strip .loGearRow { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; pointer-events: none; }
+  #loadoutPanel.strip .loGearRow input { pointer-events: auto; min-height: 30px; width: 130px; font: 600 13px system-ui, sans-serif; color: #fff; background: rgba(18, 22, 28, .6); border: 1px solid rgba(255, 255, 255, .35); border-radius: 8px; padding: 0 8px; }
+  #loadoutPanel.strip canvas.loAnim { display: block; image-rendering: pixelated; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .8)); }
+  @media (max-width: 520px) { #loadoutPanel.strip #loSlots { flex-wrap: wrap; } #loadoutPanel.strip .loBtns { flex-direction: row; } #loadoutPanel.strip .loBtns button { width: auto; } }
   body.cu-open #top { background: rgba(21,21,21,.35) !important; }
   body.cu-open #label { background: rgba(0,0,0,.45); }
   body.cu-open #ticker { background: rgba(21,21,21,.5); border-bottom-color: transparent; }

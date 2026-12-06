@@ -1,4 +1,4 @@
-/* 0.13.4 shipped close-up list (0.13.0: barracks, command center; 0.13.4: round-4 PASS rooms power plant, medical, hydroponics, entrance): ONLY rooms whose art passed Graphics Team Lead review (look-3d-r1/notes/CLOSEUP-PASS.json).
+/* 0.13.5 shipped close-up list (0.13.0: barracks, command center; 0.13.4: round-4 PASS rooms power plant, medical, hydroponics, entrance; 0.13.5: round-5 PASS engineering): ONLY rooms whose art passed Graphics Team Lead review (look-3d-r1/notes/CLOSEUP-PASS.json).
    Rooms still in review are left out of the build (no art files, no close-up: the tap behaves as 0.12.0). Read by src/closeup.js and sw.js. */
 self.DW_CLOSEUPS = {
  "rooms": {
@@ -836,6 +836,290 @@ self.DW_CLOSEUPS = {
       }
      ],
      "q": 80
+    }
+   }
+  },
+  "engineering": {
+   "room": "engineering",
+   "frames": 16,
+   "fps": 8,
+   "scales": {
+    "d263": {
+     "w": 2402,
+     "h": 1082,
+     "still": "engineering/d263-still.webp",
+     "loops": [
+      {
+       "x": 1237,
+       "y": 257,
+       "w": 448,
+       "h": 552,
+       "cols": 8,
+       "sheet": "engineering/d263-loop0a.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 869,
+       "y": 297,
+       "w": 368,
+       "h": 785,
+       "cols": 10,
+       "sheet": "engineering/d263-loop0b.webp",
+       "q": 98,
+       "pad": 16
+      },
+      {
+       "x": 1757,
+       "y": 313,
+       "w": 248,
+       "h": 328,
+       "cols": 14,
+       "sheet": "engineering/d263-loop0c.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 2005,
+       "y": 457,
+       "w": 200,
+       "h": 264,
+       "cols": 16,
+       "sheet": "engineering/d263-loop0d.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 749,
+       "y": 657,
+       "w": 120,
+       "h": 425,
+       "cols": 16,
+       "sheet": "engineering/d263-loop0e.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 1997,
+       "y": 865,
+       "w": 405,
+       "h": 128,
+       "cols": 9,
+       "sheet": "engineering/d263-loop0f.webp",
+       "q": "lossless",
+       "pad": 16
+      }
+     ],
+     "q": 98
+    },
+    "d175": {
+     "w": 1601,
+     "h": 721,
+     "still": "engineering/d175-still.webp",
+     "loops": [
+      {
+       "x": 571,
+       "y": 171,
+       "w": 560,
+       "h": 264,
+       "cols": 6,
+       "sheet": "engineering/d175-loop0a.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 1163,
+       "y": 203,
+       "w": 248,
+       "h": 192,
+       "cols": 14,
+       "sheet": "engineering/d175-loop0b.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 1371,
+       "y": 403,
+       "w": 104,
+       "h": 80,
+       "cols": 16,
+       "sheet": "engineering/d175-loop0c.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 499,
+       "y": 435,
+       "w": 568,
+       "h": 112,
+       "cols": 6,
+       "sheet": "engineering/d175-loop0d.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 523,
+       "y": 587,
+       "w": 264,
+       "h": 134,
+       "cols": 13,
+       "sheet": "engineering/d175-loop0e.webp",
+       "q": "lossless",
+       "pad": 16
+      },
+      {
+       "x": 1427,
+       "y": 587,
+       "w": 174,
+       "h": 80,
+       "cols": 16,
+       "sheet": "engineering/d175-loop0f.webp",
+       "q": 80,
+       "pad": 16
+      }
+     ],
+     "q": 96
+    },
+    "d131": {
+     "w": 1201,
+     "h": 541,
+     "still": "engineering/d131-still.webp",
+     "loops": [
+      {
+       "x": 426,
+       "y": 128,
+       "w": 424,
+       "h": 192,
+       "cols": 8,
+       "sheet": "engineering/d131-loop0a.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 874,
+       "y": 144,
+       "w": 144,
+       "h": 160,
+       "cols": 16,
+       "sheet": "engineering/d131-loop0b.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 1018,
+       "y": 224,
+       "w": 96,
+       "h": 128,
+       "cols": 16,
+       "sheet": "engineering/d131-loop0c.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 378,
+       "y": 320,
+       "w": 424,
+       "h": 96,
+       "cols": 8,
+       "sheet": "engineering/d131-loop0d.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 994,
+       "y": 424,
+       "w": 207,
+       "h": 80,
+       "cols": 16,
+       "sheet": "engineering/d131-loop0e.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 330,
+       "y": 440,
+       "w": 296,
+       "h": 101,
+       "cols": 12,
+       "sheet": "engineering/d131-loop0f.webp",
+       "q": 100,
+       "pad": 16
+      }
+     ],
+     "q": 98
+    },
+    "d340": {
+     "w": 3207,
+     "h": 1497,
+     "still": "engineering/d340-still.webp",
+     "loops": [
+      {
+       "x": 1181,
+       "y": 381,
+       "w": 1048,
+       "h": 528,
+       "cols": 3,
+       "sheet": "engineering/d340-loop0a.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 2341,
+       "y": 461,
+       "w": 384,
+       "h": 408,
+       "cols": 9,
+       "sheet": "engineering/d340-loop0b.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 2725,
+       "y": 685,
+       "w": 176,
+       "h": 344,
+       "cols": 16,
+       "sheet": "engineering/d340-loop0c.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 1029,
+       "y": 909,
+       "w": 1072,
+       "h": 248,
+       "cols": 3,
+       "sheet": "engineering/d340-loop0d.webp",
+       "q": 80,
+       "pad": 16
+      },
+      {
+       "x": 1013,
+       "y": 1205,
+       "w": 776,
+       "h": 292,
+       "cols": 5,
+       "sheet": "engineering/d340-loop0e.webp",
+       "q": 98,
+       "pad": 16
+      },
+      {
+       "x": 2829,
+       "y": 1213,
+       "w": 378,
+       "h": 284,
+       "cols": 9,
+       "sheet": "engineering/d340-loop0f.webp",
+       "q": 98,
+       "pad": 16
+      }
+     ],
+     "q": 98,
+     "bleed": 48,
+     "inner": [
+      3111,
+      1401
+     ]
     }
    }
   }

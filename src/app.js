@@ -266,7 +266,7 @@
     var sf = base.seedFillingWarn ? base.seedFillingWarn() : false;
     if (sf && !seedWarned) { seedWarned = true; warnBar.textContent = (L.warn && L.warn.seedFilling) || ''; warnBar.classList.add('open'); warnUntil = baseMs() + WARN_HOLD_MS; emit('seedWarning', {}); } else if (!sf) seedWarned = false;
     if (warnBar.classList.contains('open') && baseMs() > warnUntil) warnBar.classList.remove('open');
-    liftTurn();
+    liftTurn(); barsLift();
   }
   function tickerFrame() {
     warnFrame(); ticker.consume(base);
@@ -633,17 +633,17 @@
   var elLO = $id('loadoutPanel'), loRoom = null, loPick = null, loMission = null, loSel = null, slotAnim = {}, loRaf = 0, LA = window.DWLoadoutAnim;
   if (LA) LA.preload();
   function loadoutOpen() { return !!(elLO && elLO.classList.contains('open')); }
-  function openLoadout(r, via, mission) { setTopVar(); loRoom = r; loMission = mission || null; loPick = null; elLO.classList.add('open'); closeCard(); fillLoadout(); emit('loadout', { id: r ? r.id : null, via: via || null }); startLoop(); }
-  function closeLoadout() { if (!elLO) return; elLO.classList.remove('open'); loRoom = null; loMission = null; loPick = null; closeCard(); stopLoop(); emit('loadoutClose'); }
+  function openLoadout(r, via, mission) { setTopVar(); loRoom = r; loMission = mission || null; loPick = null; gearSlot = null; stripWanted = via === 'tap' || via === 'long-press' || via === 'strip'; elLO.classList.toggle('strip', stripMode()); elLO.classList.remove('gear'); elLO.classList.add('open'); closeCard(); fillLoadout(); emit('loadout', { id: r ? r.id : null, via: via || null }); startLoop(); }
+  function closeLoadout() { if (!elLO) return; elLO.classList.remove('open', 'strip', 'gear'); gearSlot = null; stripWanted = false; loRoom = null; loMission = null; loPick = null; closeCard(); stopLoop(); emit('loadoutClose'); }
   function startLoop() { if (loRaf) return; (function tick() { if (!loadoutOpen()) { loRaf = 0; return; } paintSlots(); loRaf = requestAnimationFrame(tick); })(); }
   function stopLoop() { if (loRaf) cancelAnimationFrame(loRaf); loRaf = 0; }
   function animScale() { var avail = Math.max(0, window.innerHeight - (elLO.getBoundingClientRect().top || 0) - 190) * view.dpr; return Math.max(1, Math.min(2, Math.floor(avail / (LA ? LA.H : 196)))); }
   function slotMs(slot, pid) { var now = performance.now(), a = slotAnim[slot]; if (!a || a.pid !== pid) { a = slotAnim[slot] = { pid: pid, t0: now - (LA ? LA.total() : 0) - 1 }; } return now - a.t0; }
-  function paintSlots() { if (!LA) return; var k = animScale(); elLO.querySelectorAll('canvas.loAnim').forEach(function (cv) { var s = +cv.dataset.slot, pid = base.squad[s]; if (pid == null) return; var f = LA.paint(cv, slotMs(s, pid), k); cv.dataset.anim = f.anim; cv.dataset.frame = f.i; }); }
+  function paintSlots() { if (!LA) return; var k0 = stripMode() ? 1 : animScale(); elLO.querySelectorAll('canvas.loAnim').forEach(function (cv) { var k = cv.dataset.k ? +cv.dataset.k : k0, s = +cv.dataset.slot, pid = base.squad[s]; if (pid == null) return; var f = LA.paint(cv, slotMs(s, pid), k); cv.dataset.anim = f.anim; cv.dataset.frame = f.i; }); }
   function storeName() { return base.weaponStore() === 'lockup' ? L.loadout.lockup : L.loadout.barracks; }
   function missionPowerText() { var w = loMission && base.squadIds().length ? base.missionWarning(loMission) : null; return w ? w.text : ''; }
   function fillLoadout(msg) {
-    if (!elLO) return; elLO.innerHTML = '';
+    if (!elLO) return; if (stripMode()) { fillStrip(msg); return; } elLO.innerHTML = '';
     var head = el('div', null, null, 'loHead'); head.appendChild(el('b', null, L.loadout.title, 'loTitle'));
     head.appendChild(el('span', null, stockText(), 'loStock'));
     if (loMission) { var sb = el('button', null, L.loadout.send, 'loSend'); sb.disabled = !base.squadIds().length; sb.onclick = function () { if (inputBlocked()) return; sendSquadNow(); }; head.appendChild(sb); }
@@ -672,6 +672,60 @@
     });
     body.appendChild(el('div', null, msg || missionPowerText(), 'loMsg')); paintSlots();
   }
+
+  var gearSlot = null;
+  function stripMode() { return !!(loRoom && loRoom.type === 'barracks' && !loMission && stripWanted); }
+  var stripWanted = false;
+  function barsLift() { var top = window.innerHeight; [warnBar, buildMsg].forEach(function (e) { if (e && e.classList.contains('open')) { var r = e.getBoundingClientRect(); if (r.height > 0) top = Math.min(top, r.top); } }); var v = top < window.innerHeight ? Math.round(window.innerHeight - top) : 0, de = document.documentElement.style; if (de.getPropertyValue('--bars') !== v + 'px') de.setProperty('--bars', v + 'px'); }
+  function stripSlotsFilled() { return base.squad.filter(function (p) { return p != null; }).length; }
+  function fillStrip(msg) {
+    elLO.innerHTML = ''; elLO.classList.toggle('gear', gearSlot !== null && base.squad[gearSlot] != null); if (gearSlot !== null && base.squad[gearSlot] == null) gearSlot = null;
+    if (gearSlot !== null) { fillGear(msg); return; }
+    var head = el('div', null, null, 'loHead'); head.appendChild(el('span', null, stockText() + ' | ' + PD.fill(L.loadout.squadCount, { n: stripSlotsFilled(), m: base.squad.length }), 'loStock')); elLO.appendChild(head);
+    var body = el('div', null, null, 'loBody'); elLO.appendChild(body);
+    if (loPick !== null) {
+      var pk = el('div', 'loPick', null, 'loPicker'); pk.appendChild(el('b', null, PD.fill(L.loadout.pickTitle, { n: loPick + 1 })));
+      var free = base.squadFree(); if (!free.length) pk.appendChild(el('span', null, L.loadout.pickNone)); body.appendChild(pk);
+      var pr = el('div', 'loGearRow', null, 'loPickRow'); free.forEach(function (id) { var q = base._who(id), b = el('button', null, PD.personLine({ id: id, name: q.name || null, tired: q.tired, passedOut: !!q.passedOut }, L.panel), 'loPick' + id); b.dataset.pid = id;
+        b.onclick = function () { if (inputBlocked()) return; var slot = loPick; if (doAct({ k: 'squadAssign', slot: slot, pid: id })) { slotAnim[slot] = { pid: id, t0: performance.now() }; loPick = null; fillLoadout(); emit('squadAssign', { slot: slot, pid: id }); } else fillLoadout(base.lastWhy); }; pr.appendChild(b); });
+      var cn = el('button', null, L.loadout.cancel, 'loPickCancel'); cn.onclick = function () { loPick = null; fillLoadout(); }; pr.appendChild(cn); body.appendChild(pr);
+      body.appendChild(el('div', null, msg || missionPowerText(), 'loMsg')); return;
+    }
+    var row = el('div', null, null, 'loSlots'); body.appendChild(row);
+    base.squad.forEach(function (pid, s) {
+      var col = el('div', 'loSlot', null, 'loSlot' + s); col.dataset.slot = s; col.dataset.filled = pid == null ? '0' : '1';
+      var line = el('div', 'loLine'); line.appendChild(el('b', null, PD.fill(L.loadout.slot, { n: s + 1 }))); line.appendChild(el('span', null, pid == null ? L.loadout.emptySlot : L.loadout.member, 'loCount' + s)); col.appendChild(line);
+      var btns = el('div', 'loBtns');
+      var ab = el('button', null, pid == null ? L.loadout.assign : L.loadout.unassign, 'loAssign' + s); ab.onclick = function () { if (inputBlocked()) return; if (pid == null) { loPick = s; fillLoadout(); } else { doAct({ k: 'squadRemove', slot: s }); delete slotAnim[s]; fillLoadout(); emit('squadRemove', { slot: s, pid: pid }); } }; btns.appendChild(ab);
+      var lb = el('button', null, L.loadout.loadoutBtn, 'loLoadout' + s); lb.disabled = pid == null; lb.onclick = function () { if (inputBlocked() || pid == null) return; openCard(pid, s); }; btns.appendChild(lb);
+      col.appendChild(btns); row.appendChild(col);
+    });
+    var cl = el('button', null, L.loadout.close, 'loClose'); cl.onclick = function () { closeLoadout(); flyBack(); }; row.appendChild(cl);
+    body.appendChild(el('div', null, msg || missionPowerText(), 'loMsg')); stripPaint();
+  }
+  function gearScale() { var avail = Math.max(0, window.innerHeight - topBarBottom() - 70) * view.dpr; return Math.max(1, Math.min(2, Math.floor(avail / (LA ? LA.H : 196)))); }
+  function fillGear(msg) {
+    var s = gearSlot, pid = base.squad[s], p = base._who(pid), k = base.kitOf(pid), gk = gearScale();
+    var wrap = el('div', 'loGear', null, 'loGear'); elLO.appendChild(wrap);
+    var stage = el('div', 'loGearStage'); var cv = el('canvas', 'loAnim'); cv.dataset.slot = s; cv.dataset.k = gk; cv.style.width = ((LA ? LA.W : 157) * gk / view.dpr) + 'px'; cv.style.height = ((LA ? LA.H : 196) * gk / view.dpr) + 'px'; cv.style.imageRendering = 'pixelated'; stage.appendChild(cv); wrap.appendChild(stage);
+    var side = el('div', 'loGearSide'); wrap.appendChild(side);
+    side.appendChild(el('div', 'loGearName', PD.fill(L.loadout.slot, { n: s + 1 }) + ': ' + (p.name || '#' + p.id) + ' ' + kitLine(k), 'icName'));
+    side.appendChild(el('div', 'loGearName', stockText(), 'loStock'));
+    var gear = el('div', 'loGearRow', null, 'icGear'); side.appendChild(gear);
+    function tog(id, label, on, none, slotName, item) { var b = el('button', null, label + (on ? ' (' + L.loadout.take + ')' : none ? ': ' + L.loadout.none : ''), id); b.classList.toggle('on', !!on); b.disabled = !on && none; b.onclick = function () { if (inputBlocked()) return; var ok = doAct({ k: 'kit', pid: pid, slot: slotName, item: on ? null : item }); fillLoadout(ok ? '' : base.lastWhy); }; gear.appendChild(b); }
+    tog('loRifle', L.loadout.rifle, k.rifle, base.stockFree('rifle') < 1, 'rifle', 'rifle');
+    ['handgun', 'baton'].forEach(function (it) { tog('lo' + it.charAt(0).toUpperCase() + it.slice(1), L.loadout[it], k.sidearm === it, base.stockFree(it) < 1, 'sidearm', it); });
+    ['scrap', 'plate'].forEach(function (it) { tog('lo' + it.charAt(0).toUpperCase() + it.slice(1), L.loadout[it], k.armor === it, base.stockFree(it) < 1, 'armor', it); });
+    var nr = el('div', 'loGearRow'); side.appendChild(nr);
+    var nm = el('input', 'icInput', null, 'icNameInput'); nm.type = 'text'; nm.maxLength = DT.v('name.maxLen'); nm.value = p.name || ''; nm.setAttribute('aria-label', L.loadout.nameLabel); nr.appendChild(nm);
+    var sv = el('button', null, L.loadout.save, 'icSave'); sv.onclick = function () { if (inputBlocked()) return; var ok = doAct({ k: 'rename', pid: pid, name: nm.value }); fillLoadout(ok ? L.loadout.saved : base.lastWhy); }; nr.appendChild(sv);
+    var ar = el('div', 'loGearRow'); side.appendChild(ar);
+    var rm = el('button', null, L.loadout.remove, 'icRemove'); rm.onclick = function () { if (inputBlocked()) return; doAct({ k: 'squadRemove', slot: s }); delete slotAnim[s]; gearSlot = null; fillLoadout(); emit('squadRemove', { slot: s, pid: pid }); }; ar.appendChild(rm);
+    var bk = el('button', null, L.loadout.gearBack, 'icClose'); bk.onclick = function () { gearSlot = null; fillLoadout(); }; ar.appendChild(bk);
+    if (msg) side.appendChild(el('div', 'loGearName', msg, 'icMsg'));
+    stripPaint();
+  }
+  function stripPaint() { paintSlots(); }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   function stockText() { return storeName() + ': ' + [plural(base.stockFree('rifle'), 'rifle', 'rifles'), plural(base.stockFree('handgun'), 'handgun', 'handguns'), plural(base.stockFree('baton'), 'baton', 'batons'), base.stockFree('scrap') + ' scrap', base.stockFree('plate') + ' plate'].join(', ') + ' free'; }
   function kitLine(k) { var a = []; if (k.rifle) a.push(L.loadout.rifle); if (k.sidearm) a.push(L.loadout[k.sidearm]); if (k.armor) a.push(L.loadout[k.armor]); return a.length ? '(' + a.join(' + ') + ')' : ''; }
@@ -683,7 +737,7 @@
   var elCard = $id('idCard'), cardPid = null, cardSlot = null;
   function closeCard() { if (!elCard) return; if (elLO) elLO.style.visibility = ''; elCard.classList.remove('open'); elCard.textContent = ''; cardPid = null; cardSlot = null; }
   function faceIndex(pid) { var ids = base.world.people.map(function (q) { return q.id; }); return Math.max(0, ids.indexOf(pid)); }
-  function openCard(pid, slot) { cardPid = pid; cardSlot = slot == null ? null : slot; setTopVar(); if (cardSlot !== null && elLO) elLO.style.visibility = 'hidden'; fillCard(); elCard.classList.add('open'); emit('card', { pid: pid, edit: slot != null }); }
+  function openCard(pid, slot) { if (slot != null && stripMode()) { gearSlot = slot; fillLoadout(); emit('card', { pid: pid, edit: true, gear: true }); return; } cardPid = pid; cardSlot = slot == null ? null : slot; setTopVar(); if (cardSlot !== null && elLO) elLO.style.visibility = 'hidden'; fillCard(); elCard.classList.add('open'); emit('card', { pid: pid, edit: slot != null }); }
   function fillCard(msg) {
     var p = base._who(cardPid), C = window.DWCard; if (!p || !C) { closeCard(); return; } var d = C.card(base.world, p, { index: faceIndex(p.id) }), T = L.card; elCard.textContent = '';
     var wrap = el('div', 'icWrap'); elCard.appendChild(wrap);
@@ -846,7 +900,7 @@
     screenRect: function (f, x, w) { var r = canvas.getBoundingClientRect(), xy = worldToScreen(f, x); return { left: r.left + xy[0] / view.dpr, top: r.top + xy[1] / view.dpr, width: S2((w || 1) * G.cellPx) / view.dpr, height: S2(G.floorPx) / view.dpr }; },
     roomRect: function (i) { var rm = base.rooms[i || 0]; return rm ? DWApp.screenRect(rm.f, rm.x, rm.w) : null; },
     openPicker: openPicker, setGameMenu: setGameMenu, get gameMenuOpen() { return !!(elGM && elGM.classList.contains('open')); }, openOffer: openOffer, offerDo: offerDo, get offerAt() { return offerAt; }, devWave: devWave,
-    openLoadout: function (r) { openLoadout(r || barracks(), 'test'); }, closeLoadout: closeLoadout, closeFromCloseup: function () { closeRoomPanel(); closeLoadout(); flyBack(); }, get cuHist() { return cuHist; }, get loadoutOpen() { return loadoutOpen(); }, get loadoutPicking() { return loPick; }, get pickShift() { return pickShift; },
+    openLoadout: function (r, strip) { openLoadout(r || barracks(), strip ? 'strip' : 'test'); }, get gearSlot() { return gearSlot; }, get stripMode() { return stripMode(); }, closeLoadout: closeLoadout, closeFromCloseup: function () { closeRoomPanel(); closeLoadout(); flyBack(); }, get cuHist() { return cuHist; }, get loadoutOpen() { return loadoutOpen(); }, get loadoutPicking() { return loPick; }, get pickShift() { return pickShift; },
     openPicker: openPicker, pickRoom: pickRoom, get pickerAt() { return pickerAt; }, ROOM_TYPES: ROOM_TYPES, flyToRoom: flyToRoom, get flying() { return !!fly; }, openCard: openCard, closeCard: closeCard, get cardPid() { return cardPid; }, openMissionCard: openMissionCard, closeMissionCard: closeMissionCard, get missionCardType() { return mcType; }, setRpTab: setRpTab, get rpTab() { return rpTab; }, get slotAnim() { return slotAnim; }, fillLoadout: fillLoadout, barracks: barracks,
     lookAt: function (f, x) { fly = null; var z = zf(); cam.x = Math.round(x * G.cellPx + G.cellPx / 2 - view.w / z / 2); cam.y = Math.max(0, Math.round(G.skyPx + f * G.floorPx + G.floorPx / 2 - view.h / z / 2)); draw(); },
     tutorialCells: function () {

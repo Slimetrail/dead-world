@@ -42,14 +42,19 @@
   }
   function size() { var S = screenPx(), w = S.w, h = S.h;
  var ch = cv.width !== w || cv.height !== h; if (ch) { cv.width = w; cv.height = h; } cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false; return ch; }
-  function origin(e) { return { x: Math.round((cv.width - e.s.w) / 2), y: Math.round((cv.height - e.s.h) / 2) }; }
+
+  function origin(e) {
+    var W = cv.width, H = cv.height, s = e.s, k = (s.w >= W - 1 && s.h >= H - 1) ? 1 : Math.max(W / s.w, H / s.h);
+    return { x: Math.round((W - s.w * k) / 2), y: Math.round((H - s.h * k) / 2), k: k };
+  }
+  function U(o, v, ax) { return (ax ? o.y : o.x) + (o.k === 1 ? v : Math.round(v * o.k)); }
   function paint(full) {
     var e = cur; if (!e || !e.ready || !cv) return;
     if (size()) full = true; var o = origin(e);
-    if (full) { cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(e.still, o.x, o.y); }
+    if (full) { cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); if (o.k === 1) cx.drawImage(e.still, o.x, o.y); else cx.drawImage(e.still, o.x, o.y, Math.ceil(e.s.w * o.k), Math.ceil(e.s.h * o.k)); }
     if (e.loopReady) {
       var n = e.room.frames, f = (api.hold != null ? api.hold : Math.floor((performance.now() - shownAt) / 1000 * e.room.fps)) % n;
-      e.s.loops.forEach(function (L, i) { var c = L.cols, p = L.pad || 0, cw = L.w + p + p, chh = L.h + p + p; cx.drawImage(e.sheets[i], (f % c) * cw + p, Math.floor(f / c) * chh + p, L.w, L.h, o.x + L.x, o.y + L.y, L.w, L.h); });     stats.drawn++;
+      e.s.loops.forEach(function (L, i) { var c = L.cols, p = L.pad || 0, cw = L.w + p + p, chh = L.h + p + p; cx.drawImage(e.sheets[i], (f % c) * cw + p, Math.floor(f / c) * chh + p, L.w, L.h, U(o, L.x, 0), U(o, L.y, 1), U(o, L.x + L.w, 0) - U(o, L.x, 0), U(o, L.y + L.h, 1) - U(o, L.y, 1)); });     stats.drawn++;
     }
     if (full || !api.covering) { cv.style.opacity = '1'; api.covering = true; }
   }
@@ -71,8 +76,8 @@
       cv.style.opacity = '0'; cv.style.display = 'none'; back.style.display = 'none';
     },
     coverInfo: function () {
-      var e = cur; if (!e || !cv) return null; var o = origin(e), m = { left: Math.max(0, o.x), top: Math.max(0, o.y), right: Math.max(0, cv.width - (o.x + e.s.w)), bottom: Math.max(0, cv.height - (o.y + e.s.h)) };
-      return { canvas: [cv.width, cv.height], art: [e.s.w, e.s.h], bleed: e.s.bleed || 0, origin: [o.x, o.y], margins: m, covers: !m.left && !m.top && !m.right && !m.bottom, rooms: Object.keys(cache).length };
+      var e = cur; if (!e || !cv) return null; var o = origin(e), aw = o.k === 1 ? e.s.w : Math.ceil(e.s.w * o.k), ah = o.k === 1 ? e.s.h : Math.ceil(e.s.h * o.k), m = { left: Math.max(0, o.x), top: Math.max(0, o.y), right: Math.max(0, cv.width - (o.x + aw)), bottom: Math.max(0, cv.height - (o.y + ah)) };
+      return { canvas: [cv.width, cv.height], art: [e.s.w, e.s.h], scaleUp: o.k, drawn: [aw, ah], bleed: e.s.bleed || 0, origin: [o.x, o.y], margins: m, covers: !m.left && !m.top && !m.right && !m.bottom, rooms: Object.keys(cache).length };
     },
     textureBytes: function () { var b = 0; Object.keys(cache).forEach(function (k) { var e = cache[k]; if (e.still) b += e.still.width * e.still.height * 4; e.sheets.forEach(function (s) { b += s.width * s.height * 4; }); }); return b; },
     files: function () { var a = []; Object.keys(MAN.rooms).forEach(function (t) { (MAN.rooms[t].states ? Object.keys(MAN.rooms[t].states).map(function (k) { return MAN.rooms[t].states[k]; }) : [MAN.rooms[t]]).forEach(function (r) { Object.keys(r.scales).forEach(function (k) { a.push(BASE + r.scales[k].still); (r.scales[k].loops || []).forEach(function (L) { a.push(BASE + L.sheet); }); }); }); }); return a; }

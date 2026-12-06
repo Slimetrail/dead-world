@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var VERSION = '0.13.4';
+  var VERSION = '0.13.5';
   var L = (window.DWLines && window.DWLines.update) || {};
   var reg = null, state = 'idle', remote = null, reloading = false, log = [];
   function note(x) { log.push({ at: Math.round(performance.now()), what: x }); }
