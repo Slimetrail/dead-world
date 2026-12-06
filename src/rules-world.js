@@ -107,7 +107,7 @@
 
   World.prototype._returnMissions = function () {
     var self = this, back = this.people.filter(function (p) { return p.mission && self.hour >= p.mission.until; });
-    function teamOf(p) { for (var k = self.missions.length - 1; k >= 0; k--) if (self.missions[k].people.indexOf(p.id) >= 0) return self.missions[k].people; return [p.id]; }
+    function teamOf(p) { var ms = self.missions || []; for (var k = ms.length - 1; k >= 0; k--) if (ms[k].people.indexOf(p.id) >= 0) return ms[k].people; return [p.id]; }
     back.forEach(function (p) {
       var left = p.mission.rations || 0; p.mission = null;
       if (p.alive !== false) { if (left > 0) { self.food += left; self.log({ type: 'rationsReturned', person: p.id, amount: left }); } self.log({ type: 'missionReturned', person: p.id }); return; }
@@ -257,7 +257,10 @@
   };
 
   World.prototype.topUpSeed = function () {
-    var c = this.crop; if (!c) return null; var SR = D.v('seed.replant'), had = c.gross || 0, planned = this.plannedCycleRaw(); if (!(planned > had)) return null;
+    var c = this.crop; if (!c) return null; var SR = D.v('seed.replant'), planned = this.plannedCycleRaw();
+
+    if (c.gross == null) { if (planned > 0) { c.gross = planned; this.log({ type: 'seedStartBed', gross: planned, packetsUsed: 0, seedLeft: this.seedStock }); } return null; }
+    var had = c.gross; if (!(planned > had)) return null;
     var extra = planned - had, need = SR.share * extra, have = this.seedStock * this.seedViability, f = need > 0 ? Math.max(0, Math.min(1, have / need)) : 1;
     var used = need > 0 && this.seedViability > 0 ? Math.min(this.seedStock, f * need / this.seedViability) : 0;
     this.seedStock -= used; c.plantedFrac = (had * c.plantedFrac + extra * f) / planned; c.gross = planned;

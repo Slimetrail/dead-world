@@ -28,7 +28,7 @@
 
   var NEW_W = GR.widthFor('other');
   var base, ticker;
-  function setBase(b) { base = b; warnIndex = 0; if (warnBar) warnBar.classList.remove('open'); if (buildMsg) buildMsg.classList.remove('open'); if (typeof caches !== 'undefined' && caches) caches.forEach(function (c) { c.clear(); }); ticker = new T.Ticker({ seed: b.seed, showPlaceholders: b.settings.tickerShowPlaceholders  , cfg: T.Ticker.cfgFromSettings(b.settings) }); ticker.consume(base); shownMsg = null; }
+  function setBase(b) { base = b; warnIndex = 0; seedWarned = false; if (warnBar) warnBar.classList.remove('open'); if (buildMsg) buildMsg.classList.remove('open'); if (typeof caches !== 'undefined' && caches) caches.forEach(function (c) { c.clear(); }); ticker = new T.Ticker({ seed: b.seed, showPlaceholders: b.settings.tickerShowPlaceholders  , cfg: T.Ticker.cfgFromSettings(b.settings) }); ticker.consume(base); shownMsg = null; }
   function baseMs() { return base.tick * base.settings.tickRealMs; }
   var shownMsg = null;
   var cache = null, caches = null;
@@ -245,15 +245,20 @@
     elLine.classList.remove('roll'); void elLine.offsetWidth; elLine.classList.add('roll');
   }
 
-  var warnBar = document.getElementById('warnBar'), warnIndex = 0, warnUntil = 0, WARN_HOLD_MS = 20000, buildMsg = document.getElementById('buildMsg'), buildUntil = 0;
+  var warnBar = document.getElementById('warnBar'), warnIndex = 0, warnUntil = 0, seedWarned = false, WARN_HOLD_MS = 20000, buildMsg = document.getElementById('buildMsg'), buildUntil = 0;
   if (warnBar) warnBar.addEventListener('click', function () { warnBar.classList.remove('open'); });
   if (buildMsg) buildMsg.addEventListener('click', function () { buildMsg.classList.remove('open'); });
 
+  function whyLine(why) { if (why === NO_ENGINEER) return L.build.noEngineer; if (why && typeof why === 'string') return why.charAt(0).toUpperCase() + why.slice(1); return (L.modeHints && L.modeHints.bad) || ''; }
+  function refused(a) { var why = a && a.why !== undefined ? a.why : base.lastWhy; showBuildMsg(whyLine(why)); }
   function showBuildMsg(text) { if (!buildMsg) return; buildMsg.textContent = text; buildMsg.classList.add('open'); buildUntil = baseMs() + 6000; emit('buildLine', { text: text }); }
   function warnFrame() {
     if (buildMsg && buildMsg.classList.contains('open') && baseMs() > buildUntil) buildMsg.classList.remove('open');
     if (!warnBar) return; var log = base.log;
     for (; warnIndex < log.length; warnIndex++) { var e = log[warnIndex]; if (e.type === 'w:cropLost') { var W = L.warn || {}; warnBar.textContent = W.rootDeath || ''; warnBar.classList.add('open'); warnUntil = baseMs() + WARN_HOLD_MS; emit('rootsWarning', { why: e.data && e.data.why }); } }
+
+    var sf = base.seedFillingWarn ? base.seedFillingWarn() : false;
+    if (sf && !seedWarned) { seedWarned = true; warnBar.textContent = (L.warn && L.warn.seedFilling) || ''; warnBar.classList.add('open'); warnUntil = baseMs() + WARN_HOLD_MS; emit('seedWarning', {}); } else if (!sf) seedWarned = false;
     if (warnBar.classList.contains('open') && baseMs() > warnUntil) warnBar.classList.remove('open');
   }
   function tickerFrame() {
@@ -544,7 +549,7 @@
   function offerDo(k) {
     if (!offerAt || inputBlocked()) return null; var at = offerAt; closeOffer();
     if (k === 'room') { openPicker(at.f, at.x); return true; }
-    var a = { k: k, f: at.f, x: at.x }, res = doAct(a); if (!res) emit('bad', a); draw(); return res;
+    var a = { k: k, f: at.f, x: at.x }, res = doAct(a); if (!res) { a.why = base.lastWhy || null; emit('bad', a); refused(a); } draw(); return res;
   }
 
   var elPK = document.getElementById('roomPicker'), pickerAt = null;
@@ -553,7 +558,8 @@
     var h = document.createElement('b'); h.textContent = L.picker.title; elPK.appendChild(h);
     var open = base.openTypes(ROOM_TYPES);
     open.forEach(function (t) {
-      var b = document.createElement('button'); b.textContent = t.charAt(0).toUpperCase() + t.slice(1); b.dataset.type = t;
+      var b = document.createElement('button'), cost = base.roomCost ? base.roomCost(t) : null; b.textContent = t.charAt(0).toUpperCase() + t.slice(1); b.dataset.type = t;
+      if (cost != null) { b.textContent = PD.fill(L.picker.cost, { room: b.textContent, n: cost }); b.dataset.cost = cost; }
       b.onclick = function () { pickRoom(t); }; elPK.appendChild(b);
     });
     if (!open.length) { var no = document.createElement('span'); no.id = 'pkNone'; no.textContent = L.picker.none; elPK.appendChild(no); }
@@ -563,7 +569,7 @@
   function closePicker() { pickerAt = null; elPK.classList.remove('open'); confirmer.reset(); }
   function pickRoom(t) {
     if (!pickerAt) return null; var a = { k: 'room', f: pickerAt.f, x: pickerAt.x, type: t }; closePicker();
-    var res = doAct(a); if (!res) { a.why = base.lastWhy || null; emit('bad', a); if (base.lastWhy === NO_ENGINEER) showBuildMsg(L.build.noEngineer); }
+    var res = doAct(a); if (!res) { a.why = base.lastWhy || null; emit('bad', a); refused(a); }
     else if (base.lastBuilder) showBuildMsg(PD.fill(L.build.started, { name: base.lastBuilder.name, room: t.charAt(0).toUpperCase() + t.slice(1) }));
     draw(); return res;
   }
@@ -729,8 +735,8 @@
     c = cellAtCssWide(x, y, c, !mode && !focusRoom);
     if (mode) {
       var res = confirmer.tapCell(mode, c.f, c.x);
-      if (res.kind === 'confirm' && mode === 'room') { if (base.canPlaceRoom(c.f, c.x, NEW_W) && base.footprintClear(c.f, c.x, NEW_W)) openPicker(c.f, c.x); else emit('bad', { k: 'room', f: c.f, x: c.x, why: base.canPlaceRoom(c.f, c.x, NEW_W) ? L.offer.needClear : null }); }
-      else if (res.kind === 'confirm') { var a = { k: mode, f: c.f, x: c.x }; if (!doAct(a)) emit('bad', a); }
+      if (res.kind === 'confirm' && mode === 'room') { if (base.canPlaceRoom(c.f, c.x, NEW_W) && base.footprintClear(c.f, c.x, NEW_W)) openPicker(c.f, c.x); else { var ba = { k: 'room', f: c.f, x: c.x, why: base.canPlaceRoom(c.f, c.x, NEW_W) ? L.offer.needClear : null }; emit('bad', ba); refused(ba); } }
+      else if (res.kind === 'confirm') { var a = { k: mode, f: c.f, x: c.x }; base.lastWhy = null; if (!doAct(a)) { a.why = base.lastWhy || (mode !== 'dig' && base.needsClear(c.f, c.x) ? L.offer.needClear : null); emit('bad', a); refused(a); } }
       else emit('highlight', res);
       draw(); return;
     }
@@ -758,10 +764,18 @@
   document.addEventListener('touchstart', noPagePinch, { passive: false }); document.addEventListener('touchmove', noPagePinch, { passive: false });
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (n) { document.addEventListener(n, function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false }); });
   function pev(e) { return { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp }; }
-  canvas.addEventListener('pointerdown', function (e) { try { canvas.setPointerCapture(e.pointerId); } catch (err) {} rec.down(pev(e)); });
+
+  var GHOST_MS = 350, ghostUntil = 0, openAtDown = null;
+  function openSet() { var m = {}; Array.prototype.forEach.call(document.querySelectorAll('.open'), function (el) { if (el.id) m[el.id] = true; }); return m; }
+  function openedSince(before) { if (!before) return []; var now = openSet(); return Object.keys(now).filter(function (id) { return !before[id]; }); }
+  document.addEventListener('click', function (e) {
+    if (performance.now() >= ghostUntil || e.target === canvas) return;
+    e.stopImmediatePropagation(); e.stopPropagation(); if (e.cancelable) e.preventDefault(); emit('ghostClick', { target: e.target && e.target.id || null });
+  }, true);
+  canvas.addEventListener('pointerdown', function (e) { try { canvas.setPointerCapture(e.pointerId); } catch (err) {} openAtDown = openSet(); rec.down(pev(e)); });
   canvas.addEventListener('pointermove', function (e) { rec.move(pev(e)); });
-  canvas.addEventListener('pointerup', function (e) { rec.up(pev(e)); });
-  canvas.addEventListener('pointercancel', function (e) { rec.cancel(pev(e)); });
+  canvas.addEventListener('pointerup', function (e) { rec.up(pev(e)); var opened = openedSince(openAtDown); openAtDown = null; if (opened.length) { ghostUntil = performance.now() + GHOST_MS; emit('ghostGuard', { opened: opened }); } });
+  canvas.addEventListener('pointercancel', function (e) { openAtDown = null; rec.cancel(pev(e)); });
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   window.addEventListener('keydown', function (e) {
     var s = G.cellPx; if (e.key === 'ArrowLeft') cam.x -= s; if (e.key === 'ArrowRight') cam.x += s; if (e.key === 'ArrowUp') cam.y = Math.max(0, cam.y - s); if (e.key === 'ArrowDown') cam.y += s;

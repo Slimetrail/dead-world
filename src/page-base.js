@@ -129,6 +129,8 @@
   Base.prototype.canPlaceRoom = function (f, x, w) { return this.grid.canPlaceRoom(f, x, w == null ? G.widthFor('other') : w); };
   Base.prototype.buildTypes = function () { return RM.buildTypes(); };
   Base.prototype.canBuild = function (type) { return this.world.canBuild(type); };
+  Base.prototype.roomCost = function (type) { try { return RM.baseCost(type); } catch (e) { return null; } };
+  Base.prototype.seedFillingWarn = function () { return !!(this.world.seedCrowdsFood && this.world.seedCrowdsFood()); };
 
   Base.prototype.placeRoom = function (type, f, x) {
     var w = G.widthFor(type); if (!this.grid.canPlaceRoom(f, x, w)) { this.lastWhy = 'no room for it here'; return null; }

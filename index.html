@@ -176,6 +176,7 @@
   #warnBar.open { display: block; }
   #buildMsg { position: fixed; left: calc(8px + var(--sal, 0px)); right: calc(8px + var(--sar, 0px)); bottom: calc(6px + var(--sab, 0px)); z-index: 19; display: none; box-sizing: border-box; min-height: 40px; padding: 8px 12px; color: #fff; background: rgba(12, 14, 18, .92); border: 2px solid rgba(255, 255, 255, .6); border-radius: 6px; font: 700 15px/1.25 system-ui, sans-serif; text-shadow: 1px 1px 0 #000; }
   #buildMsg.open { display: block; }
+  #warnBar.open ~ #buildMsg { bottom: calc(60px + var(--sab, 0px)); }
   .icWrap { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; } .icLeft { flex: 0 1 430px; min-width: 300px; } .icRight { flex: 1 1 200px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .icMood { font: italic 700 16px/1.25 system-ui, sans-serif; padding: 2px 4px 6px; min-height: 20px; }
   .icCard { background: linear-gradient(180deg, #f3efe2 0%, #dfe6ea 100%); color: #1b2230; border: 3px solid #1f3a66; border-radius: 10px; overflow: hidden; text-shadow: none; box-shadow: 0 0 0 2px #000; }

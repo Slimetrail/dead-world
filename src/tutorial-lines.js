@@ -19,7 +19,7 @@
   hudText: { materials: 'Materials {n}' },
   room: { workers: 'Workers', addWorker: 'Add worker', noFree: 'No free survivors.', close: 'Close', building: 'Being built' },
 
-  picker: { title: 'What will this room be?', cancel: 'Cancel', none: 'Nothing new yet. More rooms open as the base grows.' },
+  picker: { title: 'What will this room be?', cancel: 'Cancel', none: 'Nothing new yet. More rooms open as the base grows.', cost: '{room} ({n})' },
   command: { explore: 'Explore', mission: 'Mission', easy: 'Easy', medium: 'Medium', hard: 'Hard', food: 'Food run', resource: 'Resource run', rescue: 'Rescue run', weapons: 'Weapons' },
   team: { pick: 'Who goes? Pick 1 to 4.', person: 'Survivor {n}', next: 'Loadout', back: 'Back', send: 'Send', rifle: 'Rifle', noWeapon: 'No weapon' },
 
@@ -34,7 +34,7 @@
     slot: 'Squad {n}', emptySlot: 'Empty', assign: 'Assign', unassign: 'Unassign', loadoutBtn: 'Loadout', pickTitle: 'Who joins squad slot {n}?', pickNone: 'Nobody is free', cancel: 'Cancel', send: 'Send squad', noSend: 'Assign at least one person', armorSlot: 'Armor', scrap: 'Scrap vest', plate: 'Plate vest', armorNote: 'Armor shows on the card only (no art change)',
     nameLabel: 'Name', save: 'Save name', saved: 'Name saved', remove: 'Remove from squad', back: 'Back', barracks: 'Barracks', lockup: 'Lock Up' },
   build: { started: '{name} started building {room}', noEngineer: 'No free engineer' },
-  warn: { rootDeath: 'Warning: the hydroponics roots died. The bed is replanted from seed.' },
+  warn: { rootDeath: 'Warning: the hydroponics roots died. The bed is replanted from seed.', seedFilling: 'Seed is filling storage' },
   tabs: { short: { people: 'People', schedule: 'Schedule', building: 'Build', research: 'Research', weapons: 'Weapons', food: 'Food', resource: 'Resource', rescue: 'Rescue' }, people: 'People', schedule: 'Room schedule', building: 'Building functions', research: 'Building research', back: 'Back', weapons: 'Weapons', addWorker: 'Add worker', noWorkers: 'Nobody works here yet.', pickWho: 'Who works here?', roomsOnly: 'Nobody works in this room.' },
   research: { title: 'Room upgrades', blurb: 'Lets rooms be upgraded.', cost: 'Cost: {n} materials, {d} days', need25: 'Needs {n} people', needEng: 'Build Engineering first', start: 'Start research', running: 'Researching: {p}% (needs engineers on shift)', done: 'Done: rooms can be upgraded', short: 'Not enough materials', slots: 'Research slots free: {n}' },
   upgrade: { cost: 'Upgrade ({n})', lockUp: 'Lock Up ({n})', locked: 'Locked: needs people and the Building research', needMats: 'Not enough materials ({n})' },

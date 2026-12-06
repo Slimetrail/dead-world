@@ -80,6 +80,17 @@
     var state = blackout ? 'blackout' : 'ok';
     var order = priorityOrder(cand);
     order.forEach(function (o, n) { o.priority = n + 1; });
+
+    var rot = D.v('power.rotation'), dDay0 = null;
+    if (mem && typeof mem.hour === 'number') { var day0 = Math.floor(mem.hour / Clock.hoursPerDay()); if (!mem.darkDay) mem.darkDay = { day: day0, n: {} }; else if (mem.darkDay.day !== day0) { mem.darkDay.day = day0; mem.darkDay.n = {}; } dDay0 = mem.darkDay.n; }
+
+    var joinMax = rot.joinDarkToday === 'tierMax', today0 = {};
+    out.forEach(function (o) {
+      if (isFixed(o.type)) return; var n = dDay0 || {};
+      if (n[o.id] != null) { today0[o.id] = n[o.id]; return; }
+      var m = 0; if (joinMax) out.forEach(function (q) { if (!isFixed(q.type) && tierOf(q.type) === tierOf(o.type) && n[q.id] != null) m = Math.max(m, n[q.id]); });
+      today0[o.id] = m;
+    });
     if (blackout) { out.forEach(function (o) { if (!isFixed(o.type)) { o.powered = false; o.cut = true; } }); }
     else if (demand > budget) {
       state = 'overdraw';
@@ -87,21 +98,22 @@
       var cmp = function (x, y) { return x === y ? 0 : x > y ? 1 : -1; };
       var litCap = D.v('power.rotation').litCapHours, lit = function (o) { return Math.min(litCap, last[o.id] == null ? Infinity : hour - last[o.id] - 1); };
 
-      var dRun = (mem && mem.darkRun) || {}, dDay = (mem && mem.darkDay && mem.darkDay.n) || {};
+      var dRun = (mem && mem.darkRun) || {};
       var shed = order.map(function (o, i) { return { o: o, i: i }; }).sort(function (a, b) {
         var ta = tierRank(b.o.type) - tierRank(a.o.type);
         if (ta) return ta;
-        var da = cmp(dDay[a.o.id] || 0, dDay[b.o.id] || 0); if (da) return da;
+        var da = cmp(today0[a.o.id] || 0, today0[b.o.id] || 0); if (da) return da;
         var ra = cmp(dRun[a.o.id] || 0, dRun[b.o.id] || 0); if (ra) return ra;
         var la = cmp(lit(b.o), lit(a.o)); if (la) return la;
         return (b.o.draw - a.o.draw) || (idKey(a.o) - idKey(b.o)) || (a.i - b.i);
       }).map(function (x) { return x.o; });
 
-      var run = mem && mem.litRun ? mem.litRun : {}, left = demand, dark = [], forced = [];
-      shed.forEach(function (o) { if (tierOf(o.type) !== 'critical' && (run[o.id] || 0) >= litCap) { forced.push(o); dark.push(o); left -= o.draw; o.forcedDark = true; } });
-      for (var i = 0; i < shed.length && left > budget; i++) { if (shed[i].forcedDark) continue; dark.push(shed[i]); left -= shed[i].draw; }
+      var run = mem && mem.litRun ? mem.litRun : {}, capped = function (o) { return tierOf(o.type) !== 'critical' && (run[o.id] || 0) >= litCap ? 1 : 0; };
+      shed = shed.map(function (o, k) { return { o: o, k: k }; }).sort(function (a, b) { return (tierRank(b.o.type) - tierRank(a.o.type)) || (capped(b.o) - capped(a.o)) || (a.k - b.k); }).map(function (x) { return x.o; });
+      var left = demand, dark = [];
+      for (var i = 0; i < shed.length && left > budget; i++) { dark.push(shed[i]); left -= shed[i].draw; if (capped(shed[i])) shed[i].forcedDark = true; }
 
-      dark.slice().filter(function (o) { return !o.forcedDark; }).sort(function (a, b) { return (tierRank(a.type) - tierRank(b.type)) || cmp(dRun[b.id] || 0, dRun[a.id] || 0) || (dDay[b.id] || 0) - (dDay[a.id] || 0) || (a.draw - b.draw) || (idKey(b) - idKey(a)); }).forEach(function (o) { if (left + o.draw <= budget) { left += o.draw; dark.splice(dark.indexOf(o), 1); } });
+      dark.slice().sort(function (a, b) { return (tierRank(a.type) - tierRank(b.type)) || ((a.forcedDark ? 1 : 0) - (b.forcedDark ? 1 : 0)) || (today0[b.id] || 0) - (today0[a.id] || 0) || cmp(dRun[b.id] || 0, dRun[a.id] || 0) || (a.draw - b.draw) || (idKey(b) - idKey(a)); }).forEach(function (o) { if (left + o.draw <= budget) { left += o.draw; dark.splice(dark.indexOf(o), 1); o.forcedDark = false; } });
       dark.forEach(function (o) { o.powered = false; o.cut = true; });
 
       var keep = shed.filter(function (o) { return !o.cut; }).reverse().concat(shed.filter(function (o) { return o.cut; }).reverse());
@@ -113,8 +125,9 @@
       else Object.keys(mem.litRun).forEach(function (k) { delete mem.litRun[k]; });
     }
     if (mem && typeof mem.hour === 'number') {
-      if (!mem.darkRun) mem.darkRun = {}; var dayNo = Math.floor(mem.hour / Clock.hoursPerDay()); if (!mem.darkDay) mem.darkDay = { day: dayNo, n: {} }; else if (mem.darkDay.day !== dayNo) { mem.darkDay.day = dayNo; mem.darkDay.n = {}; }
-      out.forEach(function (o) { if (isFixed(o.type)) return; if (o.cut) { mem.darkRun[o.id] = (mem.darkRun[o.id] || 0) + 1; mem.darkDay.n[o.id] = (mem.darkDay.n[o.id] || 0) + 1; } else mem.darkRun[o.id] = 0; });
+      if (!mem.darkRun) mem.darkRun = {};
+
+      out.forEach(function (o) { if (isFixed(o.type)) return; if (o.manualOff) { delete mem.darkDay.n[o.id]; mem.darkRun[o.id] = 0; return; } mem.darkDay.n[o.id] = (today0[o.id] || 0) + (o.cut ? 1 : 0); if (o.cut) mem.darkRun[o.id] = (mem.darkRun[o.id] || 0) + 1; else mem.darkRun[o.id] = 0; });
     }
     if (mem && mem.lastDark && typeof mem.hour === 'number') out.forEach(function (o) { if (o.cut) mem.lastDark[o.id] = mem.hour; });
     var used = fixed;
